@@ -47,7 +47,12 @@ class ChatPercakapan extends Model
 
     public function pesans()
     {
-        return $this->hasMany(ChatPesan::class, 'id_percakapan', 'id_percakapan')->orderBy('created_at', 'asc');
+        return $this->hasMany(ChatPesan::class, 'id_percakapan', 'id_percakapan')->orderBy('created_at', 'asc')->orderBy('id_pesan', 'asc');
+    }
+
+    public function latestPesan()
+    {
+        return $this->hasOne(ChatPesan::class, 'id_percakapan', 'id_percakapan')->latestOfMany('id_pesan');
     }
 
     public function markAsReadByKaryawan(): void

@@ -5,7 +5,12 @@ namespace App\Livewire;
 use App\Models\ChatPercakapan;
 use App\Models\ChatPesan;
 use App\Models\Helm;
+use App\Models\Pelanggan;
+use App\Models\Pesanan;
+use App\Models\Toko;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\RateLimiter;
 use Livewire\Component;
 
 class CustomerChatWidget extends Component
@@ -14,37 +19,105 @@ class CustomerChatWidget extends Component
     public string $chatInput = '';
     public ?int $idHelm = null;
     public ?int $percakapanId = null;
+    public int $lastMessageCount = 0;
+    public string $routeName = '';
+    public ?string $rateLimitError = null;
 
     protected $listeners = [
-        'open-store-chat' => 'openChat',
         'close-store-chat' => 'closeChat',
     ];
 
-    public function mount(?int $helmId = null)
+    public function mount(?int $helmId = null, string $routeName = '')
     {
         if ($helmId) {
             $this->idHelm = $helmId;
         }
+        $this->routeName = $routeName ?: (string) optional(request()->route())->getName();
     }
 
-    public function openChat($params = null)
+    public static function mergeGuestConversation(string $oldSessionId, string $newSessionId, Pelanggan $pelanggan): void
     {
-        if (is_array($params) && isset($params['helm_id'])) {
-            $this->idHelm = (int) $params['helm_id'];
-        } elseif (is_numeric($params)) {
-            $this->idHelm = (int) $params;
+        if ($oldSessionId === '' || $oldSessionId === $newSessionId) {
+            return;
         }
 
-        $this->ensurePercakapanExists();
-        $this->isOpen = true;
+        DB::transaction(function () use ($oldSessionId, $newSessionId, $pelanggan) {
+            $guestChat = ChatPercakapan::whereNull('id_pelanggan')
+                ->where('session_id', $oldSessionId)
+                ->latest('id_percakapan')
+                ->first();
 
-        if ($this->percakapanId) {
-            $percakapan = ChatPercakapan::find($this->percakapanId);
-            if ($percakapan) {
+            if (! $guestChat) {
+                return;
+            }
+
+            $memberChat = ChatPercakapan::where('id_pelanggan', $pelanggan->id_pelanggan)
+                ->latest('id_percakapan')
+                ->first();
+
+            if (! $memberChat) {
+                $guestChat->update([
+                    'id_pelanggan' => $pelanggan->id_pelanggan,
+                    'session_id' => $newSessionId,
+                    'nama_pengirim' => $pelanggan->nama,
+                    'email_pengirim' => $pelanggan->email,
+                    'telepon_pengirim' => $pelanggan->telepon,
+                ]);
+                return;
+            }
+
+            ChatPesan::where('id_percakapan', $guestChat->id_percakapan)
+                ->update(['id_percakapan' => $memberChat->id_percakapan]);
+
+            $guestIsNewer = $guestChat->pesan_terakhir_at && (
+                ! $memberChat->pesan_terakhir_at || $guestChat->pesan_terakhir_at->gte($memberChat->pesan_terakhir_at)
+            );
+
+            $memberChat->update([
+                'session_id' => $newSessionId,
+                'nama_pengirim' => $pelanggan->nama,
+                'email_pengirim' => $pelanggan->email,
+                'telepon_pengirim' => $pelanggan->telepon,
+                'id_helm_terkait' => $guestChat->id_helm_terkait ?? $memberChat->id_helm_terkait,
+                'pesan_terakhir' => $guestIsNewer ? $guestChat->pesan_terakhir : $memberChat->pesan_terakhir,
+                'pesan_terakhir_at' => $guestIsNewer ? $guestChat->pesan_terakhir_at : $memberChat->pesan_terakhir_at,
+                'unread_karyawan' => $memberChat->unread_karyawan + $guestChat->unread_karyawan,
+                'unread_pelanggan' => $memberChat->unread_pelanggan + $guestChat->unread_pelanggan,
+                'status' => $guestChat->pesan_terakhir ? 'aktif' : $memberChat->status,
+            ]);
+
+            $guestChat->delete();
+        });
+    }
+
+    public function openChat(int|array|null $helm_id = null, $params = null)
+    {
+        $resolvedHelmId = null;
+
+        if (is_int($helm_id)) {
+            $resolvedHelmId = $helm_id;
+        } elseif (is_array($helm_id) && isset($helm_id['helm_id'])) {
+            $resolvedHelmId = (int) $helm_id['helm_id'];
+        } elseif (is_array($params) && isset($params['helm_id'])) {
+            $resolvedHelmId = (int) $params['helm_id'];
+        } elseif (is_numeric($params)) {
+            $resolvedHelmId = (int) $params;
+        }
+
+        $this->idHelm = ($resolvedHelmId && $resolvedHelmId > 0) ? $resolvedHelmId : null;
+
+        $percakapan = $this->findActivePercakapan();
+        if ($percakapan) {
+            $this->percakapanId = $percakapan->id_percakapan;
+            if ($this->idHelm && $percakapan->id_helm_terkait !== $this->idHelm) {
+                $percakapan->update(['id_helm_terkait' => $this->idHelm]);
+            }
+            if ($percakapan->unread_pelanggan > 0) {
                 $percakapan->markAsReadByPelanggan();
             }
         }
 
+        $this->isOpen = true;
         $this->dispatch('chat-scrolled-to-bottom');
     }
 
@@ -53,21 +126,62 @@ class CustomerChatWidget extends Component
         $this->isOpen = false;
     }
 
-    protected function ensurePercakapanExists(): ?ChatPercakapan
+    public function clearHelmContext()
+    {
+        $this->idHelm = null;
+
+        $percakapan = $this->findActivePercakapan();
+        if ($percakapan && $percakapan->id_helm_terkait !== null) {
+            $percakapan->update(['id_helm_terkait' => null]);
+        }
+    }
+
+    protected function findActivePercakapan(): ?ChatPercakapan
     {
         $pelanggan = Auth::guard('pelanggan')->user();
         $sessionId = session()->getId();
 
-        $query = ChatPercakapan::query();
-
         if ($pelanggan) {
-            $percakapan = $query->where('id_pelanggan', $pelanggan->id_pelanggan)->latest('id_percakapan')->first();
-        } else {
-            $percakapan = $query->where('session_id', $sessionId)->latest('id_percakapan')->first();
+            $percakapan = ChatPercakapan::where('id_pelanggan', $pelanggan->id_pelanggan)
+                ->latest('id_percakapan')
+                ->first();
+
+            // Jika sebelumnya tamu mengirim chat lalu login di sesi yang sama, tautkan percakapannya
+            if (! $percakapan) {
+                $guestPercakapan = ChatPercakapan::whereNull('id_pelanggan')
+                    ->where('session_id', $sessionId)
+                    ->latest('id_percakapan')
+                    ->first();
+
+                if ($guestPercakapan) {
+                    $guestPercakapan->update([
+                        'id_pelanggan' => $pelanggan->id_pelanggan,
+                        'nama_pengirim' => $pelanggan->nama,
+                        'email_pengirim' => $pelanggan->email,
+                        'telepon_pengirim' => $pelanggan->telepon,
+                    ]);
+                    $percakapan = $guestPercakapan;
+                }
+            }
+
+            return $percakapan;
         }
 
+        return ChatPercakapan::whereNull('id_pelanggan')
+            ->where('session_id', $sessionId)
+            ->latest('id_percakapan')
+            ->first();
+    }
+
+    protected function getOrCreatePercakapan(): ChatPercakapan
+    {
+        $percakapan = $this->findActivePercakapan();
+
         if (! $percakapan) {
-            $nama = $pelanggan ? $pelanggan->nama : 'Tamu #' . substr(md5($sessionId), 0, 4);
+            $pelanggan = Auth::guard('pelanggan')->user();
+            $sessionId = session()->getId();
+
+            $nama = $pelanggan ? $pelanggan->nama : 'Tamu #' . strtoupper(substr(md5($sessionId), 0, 4));
             $email = $pelanggan ? $pelanggan->email : null;
             $telepon = $pelanggan ? $pelanggan->telepon : null;
 
@@ -78,26 +192,14 @@ class CustomerChatWidget extends Component
                 'email_pengirim' => $email,
                 'telepon_pengirim' => $telepon,
                 'id_helm_terkait' => $this->idHelm,
-                'pesan_terakhir' => 'Halo kak! Ada yang bisa kami bantu seputar stok atau fitting helm?',
+                'pesan_terakhir' => null,
                 'pesan_terakhir_at' => now(),
                 'unread_karyawan' => 0,
                 'unread_pelanggan' => 0,
                 'status' => 'aktif',
             ]);
-
-            // Create initial welcoming greeting from store staff
-            ChatPesan::create([
-                'id_percakapan' => $percakapan->id_percakapan,
-                'pengirim_tipe' => 'sistem',
-                'pesan' => 'Halo kak! Ada yang bisa kami bantu? Mau tanya ketersediaan stok atau fitting ukuran di toko?',
-                'id_helm' => $this->idHelm,
-                'dibaca' => true,
-            ]);
-        } else {
-            // Update related helm context if provided
-            if ($this->idHelm && $percakapan->id_helm_terkait !== $this->idHelm) {
-                $percakapan->update(['id_helm_terkait' => $this->idHelm]);
-            }
+        } elseif ($this->idHelm && $percakapan->id_helm_terkait !== $this->idHelm) {
+            $percakapan->update(['id_helm_terkait' => $this->idHelm]);
         }
 
         $this->percakapanId = $percakapan->id_percakapan;
@@ -107,37 +209,52 @@ class CustomerChatWidget extends Component
 
     public function sendMessage(?string $customText = null)
     {
+        $this->rateLimitError = null;
         $text = trim($customText ?? $this->chatInput);
 
         if ($text === '') {
             return;
         }
 
-        $percakapan = $this->ensurePercakapanExists();
+        $pelangganId = Auth::guard('pelanggan')->id();
+        $throttleKey = 'customer-chat:' . ($pelangganId ? 'pelanggan:' . $pelangganId : 'guest:' . request()->ip());
 
-        if (! $percakapan) {
+        if (RateLimiter::tooManyAttempts($throttleKey, 10)) {
+            $seconds = RateLimiter::availableIn($throttleKey);
+            $this->rateLimitError = "Terlalu banyak pesan dikirim. Coba lagi dalam {$seconds} detik.";
+            $this->dispatch('customer-chat-error', message: $this->rateLimitError);
             return;
         }
 
-        ChatPesan::create([
-            'id_percakapan' => $percakapan->id_percakapan,
-            'pengirim_tipe' => 'pelanggan',
-            'pesan' => $text,
-            'id_helm' => $this->idHelm,
-            'dibaca' => false,
-        ]);
+        RateLimiter::hit($throttleKey, 60);
 
-        $percakapan->update([
-            'pesan_terakhir' => $text,
-            'pesan_terakhir_at' => now(),
-            'unread_karyawan' => $percakapan->unread_karyawan + 1,
-            'status' => 'aktif',
-        ]);
+        $text = mb_substr($text, 0, 1000);
+
+        DB::transaction(function () use ($text) {
+            $percakapan = $this->getOrCreatePercakapan();
+
+            ChatPesan::create([
+                'id_percakapan' => $percakapan->id_percakapan,
+                'pengirim_tipe' => 'pelanggan',
+                'pesan' => $text,
+                'id_helm' => $this->idHelm,
+                'dibaca' => false,
+            ]);
+
+            $percakapan->increment('unread_karyawan');
+            $percakapan->update([
+                'id_helm_terkait' => $this->idHelm ?? $percakapan->id_helm_terkait,
+                'pesan_terakhir' => $text,
+                'pesan_terakhir_at' => now(),
+                'status' => 'aktif',
+            ]);
+        });
 
         if (! $customText) {
             $this->chatInput = '';
         }
 
+        $this->dispatch('customer-chat-sent');
         $this->dispatch('chat-scrolled-to-bottom');
     }
 
@@ -146,39 +263,50 @@ class CustomerChatWidget extends Component
         $messages = collect();
         $helmContext = null;
         $unreadCount = 0;
+        $isClosed = false;
 
         $pelanggan = Auth::guard('pelanggan')->user();
-        $sessionId = session()->getId();
+        $activeOrder = $pelanggan
+            ? Pesanan::where('id_pelanggan', $pelanggan->id_pelanggan)
+                ->whereIn('status', ['ready', 'unpaid_pickup', 'pending', 'paid', 'processing'])
+                ->latest('id_pesanan')
+                ->first()
+            : null;
+        $toko = Toko::first();
 
-        $percakapan = ChatPercakapan::query()
-            ->when($pelanggan, fn ($q) => $q->where('id_pelanggan', $pelanggan->id_pelanggan))
-            ->when(! $pelanggan, fn ($q) => $q->where('session_id', $sessionId))
-            ->latest('id_percakapan')
-            ->first();
+        $percakapan = $this->findActivePercakapan();
 
         if ($percakapan) {
             $this->percakapanId = $percakapan->id_percakapan;
             $messages = $percakapan->pesans()->with('helm')->get();
             $unreadCount = $percakapan->unread_pelanggan;
+            $isClosed = $percakapan->status === 'selesai';
 
-            if ($this->isOpen && $unreadCount > 0) {
-                $percakapan->markAsReadByPelanggan();
-                $unreadCount = 0;
+            if ($this->isOpen) {
+                if ($unreadCount > 0) {
+                    $percakapan->markAsReadByPelanggan();
+                    $unreadCount = 0;
+                }
+                if ($messages->count() > $this->lastMessageCount) {
+                    $this->dispatch('chat-scrolled-to-bottom');
+                }
             }
+            $this->lastMessageCount = $messages->count();
 
             if ($this->idHelm) {
-                $helmContext = Helm::find($this->idHelm);
-            } elseif ($percakapan->id_helm_terkait) {
-                $helmContext = $percakapan->helmTerkait;
+                $helmContext = Helm::with('varians')->find($this->idHelm);
             }
         } elseif ($this->idHelm) {
-            $helmContext = Helm::find($this->idHelm);
+            $helmContext = Helm::with('varians')->find($this->idHelm);
         }
 
         return view('livewire.customer-chat-widget', [
             'messages' => $messages,
             'helmContext' => $helmContext,
+            'activeOrder' => $activeOrder,
+            'toko' => $toko,
             'unreadCount' => $unreadCount,
+            'isClosed' => $isClosed,
         ]);
     }
 }
