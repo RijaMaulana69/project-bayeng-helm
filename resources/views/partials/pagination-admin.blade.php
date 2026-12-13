@@ -8,7 +8,7 @@
                 <span>Sebelumnya</span>
             </span>
         @else
-            <a href="{{ $paginator->previousPageUrl() }}" wire:navigate class="h-8 px-3 rounded-lg border border-slate-200/90 bg-white text-slate-600 active:bg-slate-50 font-medium text-xs inline-flex items-center gap-1.5 transition-colors">
+            <a href="{{ $paginator->previousPageUrl() }}" class="h-8 px-3 rounded-lg border border-slate-200/90 bg-white text-slate-600 active:bg-slate-50 font-medium text-xs inline-flex items-center gap-1.5 transition-colors">
                 <i class="fa-solid fa-chevron-left text-[10px]"></i>
                 <span>Sebelumnya</span>
             </a>
@@ -20,7 +20,7 @@
 
         {{-- Next Page Link --}}
         @if ($paginator->hasMorePages())
-            <a href="{{ $paginator->nextPageUrl() }}" wire:navigate class="h-8 px-3 rounded-lg border border-slate-200/90 bg-white text-slate-600 active:bg-slate-50 font-medium text-xs inline-flex items-center gap-1.5 transition-colors">
+            <a href="{{ $paginator->nextPageUrl() }}" class="h-8 px-3 rounded-lg border border-slate-200/90 bg-white text-slate-600 active:bg-slate-50 font-medium text-xs inline-flex items-center gap-1.5 transition-colors">
                 <span>Selanjutnya</span>
                 <i class="fa-solid fa-chevron-right text-[10px]"></i>
             </a>
@@ -48,7 +48,7 @@
                     <span>Sebelumnya</span>
                 </span>
             @else
-                <a href="{{ $paginator->previousPageUrl() }}" wire:navigate class="h-8 px-2.5 rounded-lg border border-slate-200/90 bg-white text-slate-600 hover:bg-slate-50 hover:text-slate-900 font-medium text-xs transition-colors inline-flex items-center gap-1.5 shadow-2xs">
+                <a href="{{ $paginator->previousPageUrl() }}" class="h-8 px-2.5 rounded-lg border border-slate-200/90 bg-white text-slate-600 hover:bg-slate-50 hover:text-slate-900 font-medium text-xs transition-colors inline-flex items-center gap-1.5 shadow-2xs">
                     <i class="fa-solid fa-chevron-left text-[10px]"></i>
                     <span>Sebelumnya</span>
                 </a>
@@ -71,7 +71,7 @@
                                 {{ $page }}
                             </span>
                         @else
-                            <a href="{{ $url }}" wire:navigate class="w-8 h-8 rounded-lg flex items-center justify-center text-slate-600 bg-white border border-slate-200/90 hover:bg-slate-50 hover:text-slate-900 transition-colors text-xs font-medium shadow-2xs">
+                            <a href="{{ $url }}" class="w-8 h-8 rounded-lg flex items-center justify-center text-slate-600 bg-white border border-slate-200/90 hover:bg-slate-50 hover:text-slate-900 transition-colors text-xs font-medium shadow-2xs">
                                 {{ $page }}
                             </a>
                         @endif
@@ -81,7 +81,7 @@
 
             {{-- Next Page Link --}}
             @if ($paginator->hasMorePages())
-                <a href="{{ $paginator->nextPageUrl() }}" wire:navigate class="h-8 px-2.5 rounded-lg border border-slate-200/90 bg-white text-slate-600 hover:bg-slate-50 hover:text-slate-900 font-medium text-xs transition-colors inline-flex items-center gap-1.5 shadow-2xs">
+                <a href="{{ $paginator->nextPageUrl() }}" class="h-8 px-2.5 rounded-lg border border-slate-200/90 bg-white text-slate-600 hover:bg-slate-50 hover:text-slate-900 font-medium text-xs transition-colors inline-flex items-center gap-1.5 shadow-2xs">
                     <span>Selanjutnya</span>
                     <i class="fa-solid fa-chevron-right text-[10px]"></i>
                 </a>

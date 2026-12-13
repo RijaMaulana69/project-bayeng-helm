@@ -6,14 +6,7 @@
 @section('content')
 <div class="space-y-3 w-full">
 
-    {{-- 1. Header Bersih --}}
-    <div>
-        <h1 class="text-base sm:text-lg font-bold text-slate-900 tracking-tight">
-            Riwayat Kasir
-        </h1>
-    </div>
-
-    {{-- 2. Tab Periode (Mobile-First Full Width) --}}
+    {{-- 1. Tab Periode (Mobile-First Full Width) --}}
     <div class="grid grid-cols-2 gap-1 p-1 bg-slate-200/70 rounded-xl text-xs font-medium">
         <a href="{{ route('admin.karyawan.riwayat', array_merge(request()->except(['period', 'page']), ['period' => 'today'])) }}"
            wire:navigate

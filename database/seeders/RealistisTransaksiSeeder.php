@@ -139,8 +139,9 @@ class RealistisTransaksiSeeder extends Seeder
                     ]);
                 }
 
-                $pesanan->total_belanja = $subtotal;
-                $pesanan->grand_total   = $subtotal;
+                $totalSemuaDetail = (float) $pesanan->details()->sum('subtotal');
+                $pesanan->total_belanja = $totalSemuaDetail;
+                $pesanan->grand_total   = $totalSemuaDetail + (float) ($pesanan->biaya_admin ?? 0);
                 $pesanan->save();
 
                 // Pastikan ada log yang tercatat oleh staf kasir (Ari Akbar)

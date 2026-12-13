@@ -4,13 +4,16 @@
 @section('page-title', 'Edit Helm')
 
 @section('content')
+@php
+    $isOwner = auth('web')->user()?->isOwner() ?? false;
+@endphp
 <div class="max-w-3xl mx-auto space-y-4 sm:space-y-5 pb-8"
      x-data="{
         warnas: {{ Js::from(old('warna', $existing_warnas)) }},
         ukurans: {{ Js::from(old('ukuran', $existing_ukurans)) }},
         warnaColors: {{ Js::from($warnas->pluck('kode_hex', 'nama_warna')) }},
         variantData: {{ Js::from(old('variant_stok', $variant_data)) }},
-        hargaAwal: '{{ old('harga_awal', (int) $produk->harga_awal) }}',
+        hargaAwal: '{{ $isOwner ? old('harga_awal', (int) $produk->harga_awal) : '' }}',
         hargaJual: '{{ old('harga_jual', (int) $produk->harga_jual) }}',
         imagePreview: '{{ $produk->gambar_url }}',
         previewImage(e) {
@@ -237,7 +240,8 @@
                 Harga
             </h2>
 
-            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+            <div class="grid grid-cols-1 {{ $isOwner ? 'sm:grid-cols-2' : '' }} gap-3.5">
+                @if($isOwner)
                 <div class="space-y-1">
                     <label class="block font-semibold text-slate-700 text-xs">
                         Harga Modal (HPP) <span class="text-rose-500">*</span>
@@ -256,6 +260,7 @@
                         <p class="text-[11px] text-rose-600 font-medium">{{ $message }}</p>
                     @enderror
                 </div>
+                @endif
 
                 <div class="space-y-1">
                     <label class="block font-semibold text-slate-700 text-xs">
@@ -277,12 +282,18 @@
                 </div>
             </div>
 
-            {{-- Estimasi Margin Ringkas --}}
-            <div class="text-xs text-slate-600 font-medium pt-0.5" x-show="Number(hargaJual) > 0" x-cloak>
-                Estimasi laba: <strong class="text-slate-900 font-bold tabular-nums" x-text="'+Rp ' + margin.toLocaleString('id-ID')"></strong>
-                <span class="text-slate-300 mx-1.5">·</span>
-                Margin: <strong class="text-slate-900 font-bold tabular-nums" x-text="marginPercent + '%'"></strong>
-            </div>
+            @if($isOwner)
+                {{-- Estimasi Margin Ringkas (Owner Only) --}}
+                <div class="text-xs text-slate-600 font-medium pt-0.5" x-show="Number(hargaJual) > 0" x-cloak>
+                    Estimasi laba: <strong class="text-slate-900 font-bold tabular-nums" x-text="'+Rp ' + margin.toLocaleString('id-ID')"></strong>
+                    <span class="text-slate-300 mx-1.5">·</span>
+                    Margin: <strong class="text-slate-900 font-bold tabular-nums" x-text="marginPercent + '%'"></strong>
+                </div>
+            @else
+                <p class="text-[11px] text-slate-400">
+                    Harga modal (HPP) diatur langsung oleh Pemilik Toko.
+                </p>
+            @endif
         </div>
 
         {{-- Card 3: Varian & Stok --}}

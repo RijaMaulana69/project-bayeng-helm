@@ -8,8 +8,10 @@ use App\Models\Helm;
 use App\Models\Kategori;
 use App\Models\Merk;
 use App\Models\StokMasuk;
+use App\Models\User;
 use App\Models\VarianHelm;
 use App\Models\Warna;
+use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
@@ -19,20 +21,21 @@ class ProdukController extends Controller
     public function index(Request $request)
     {
         $rawTab = $request->get('tab', 'produk');
-        // Hanya ada 2 tab operasional: 'produk' (default gabungan katalog & stok) dan 'riwayat'
-        $tab = ($rawTab === 'riwayat') ? 'riwayat' : 'produk';
+        $tab = in_array($rawTab, ['riwayat', 'barang-masuk'], true) ? 'barang-masuk' : 'produk';
         $search = $request->filled('search') ? trim($request->search) : null;
 
-        // Metrik Utama Persediaan & Katalog
-        $totalProduk      = Helm::count();
-        $totalVarian      = VarianHelm::count();
-        $totalStokFisik   = VarianHelm::sum('stok');
-        $habisCount       = VarianHelm::where('stok', '<=', 0)->count();
-        $kritisCount      = VarianHelm::where('stok', '>', 0)->where('stok', '<=', 3)->count();
-        $totalKritisHabis = $kritisCount + $habisCount;
-        $amanCount        = VarianHelm::where('stok', '>', 3)->count();
-        $produkHabis      = Helm::where('stok', '<=', 0)->count();
-        $totalMerk        = Merk::count();
+        // Metrik Utama Katalog & Harga (Owner)
+        $totalProduk       = Helm::count();
+        $totalVarian       = VarianHelm::count();
+        $totalStokFisik    = VarianHelm::sum('stok');
+        $habisCount        = VarianHelm::where('stok', '<=', 0)->count();
+        $kritisCount       = VarianHelm::where('stok', '>', 0)->where('stok', '<=', 3)->count();
+        $totalKritisHabis  = $kritisCount + $habisCount;
+        $amanCount         = VarianHelm::where('stok', '>', 3)->count();
+        $produkHabis       = Helm::where('stok', '<=', 0)->count();
+        $totalMerk         = Merk::count();
+        $belumIsiHppCount  = Helm::where('harga_awal', '<=', 0)->count();
+        $totalNilaiModal   = (float) (Helm::selectRaw('COALESCE(SUM(harga_awal * stok), 0) as total')->value('total') ?? 0);
 
         // Jumlah helm sesuai filter untuk card indikator
         $countPerluRestok = Helm::where(function ($q) {
@@ -52,7 +55,7 @@ class ProdukController extends Controller
         $kategoris = Kategori::orderBy('nama_kategori')->get();
 
         // ==========================================
-        // TAB 1: PRODUK & INVENTORI (KATALOG + RAK FISIK)
+        // TAB 1: PRODUK & HARGA (OWNER CATALOG)
         // ==========================================
         $idMerk = $request->filled('merk') && $request->merk !== 'all' ? $request->merk : null;
         $idKategori = $request->filled('kategori') && $request->kategori !== 'all' ? $request->kategori : null;
@@ -99,16 +102,127 @@ class ProdukController extends Controller
         } elseif ($stokFilter === 'aman') {
             $query->where('stok', '>', 3)
                   ->whereDoesntHave('varians', fn($qv) => $qv->where('stok', '<=', 3));
+        } elseif ($stokFilter === 'tanpa_hpp') {
+            $query->where('harga_awal', '<=', 0);
         }
 
         $produks = $query->orderBy('id_helm', 'desc')->paginate(15)->withQueryString();
 
         // ==========================================
-        // TAB 2: RIWAYAT BARANG MASUK
+        // TAB 2: BARANG MASUK
         // ==========================================
-        $stok_masuks = StokMasuk::with(['helm.merk', 'user'])
+        $totalBarangMasuk = StokMasuk::count();
+        $totalRiwayatStok = $totalBarangMasuk;
+
+        $bmUser     = $request->input('user_id', 'all');
+        $bmMerk     = $request->input('id_merk', 'all');
+        $bmKategori = $request->input('id_kategori', 'all');
+        $allowedPeriods = ['today', 'yesterday', '7days', '30days', 'this_month', 'all'];
+        $bmPeriod   = $request->input('period', 'all');
+        if (!in_array($bmPeriod, $allowedPeriods, true)) {
+            $bmPeriod = 'all';
+        }
+        $bmStartDate = $request->input('start_date');
+        $bmEndDate   = $request->input('end_date');
+
+        $stokMasukQuery = StokMasuk::with(['helm.merk', 'helm.kategori', 'user']);
+
+        if ($bmUser !== 'all' && !empty($bmUser)) {
+            $stokMasukQuery->where('id_user', $bmUser);
+        }
+
+        if ($bmMerk !== 'all' && !empty($bmMerk)) {
+            $stokMasukQuery->whereHas('helm', fn ($q) => $q->where('id_merk', $bmMerk));
+        }
+
+        if ($bmKategori !== 'all' && !empty($bmKategori)) {
+            $stokMasukQuery->whereHas('helm', fn ($q) => $q->where('id_kategori', $bmKategori));
+        }
+
+        $now = Carbon::now();
+        if (!empty($bmStartDate) && !empty($bmEndDate)) {
+            try {
+                $startDate = Carbon::parse($bmStartDate)->startOfDay();
+                $endDate   = Carbon::parse($bmEndDate)->endOfDay();
+                if ($startDate->gt($endDate)) {
+                    [$startDate, $endDate] = [$endDate->copy()->startOfDay(), $startDate->copy()->endOfDay()];
+                    $bmStartDate = $startDate->toDateString();
+                    $bmEndDate   = $endDate->toDateString();
+                }
+                $bmPeriod = 'custom';
+                $stokMasukQuery->whereBetween('tgl_masuk', [$startDate, $endDate]);
+            } catch (\Throwable $e) {
+                $bmStartDate = null;
+                $bmEndDate   = null;
+            }
+        } else {
+            switch ($bmPeriod) {
+                case 'today':
+                    $stokMasukQuery->whereDate('tgl_masuk', $now->toDateString());
+                    break;
+                case 'yesterday':
+                    $stokMasukQuery->whereDate('tgl_masuk', $now->copy()->subDay()->toDateString());
+                    break;
+                case '7days':
+                    $stokMasukQuery->where('tgl_masuk', '>=', $now->copy()->subDays(7)->startOfDay());
+                    break;
+                case '30days':
+                    $stokMasukQuery->where('tgl_masuk', '>=', $now->copy()->subDays(30)->startOfDay());
+                    break;
+                case 'this_month':
+                    $stokMasukQuery->whereMonth('tgl_masuk', $now->month)->whereYear('tgl_masuk', $now->year);
+                    break;
+                case 'all':
+                default:
+                    break;
+            }
+        }
+
+        if ($search && $tab === 'barang-masuk') {
+            $stokMasukQuery->where(function ($q) use ($search) {
+                $q->where('warna', 'like', "%{$search}%")
+                  ->orWhere('ukuran', 'like', "%{$search}%")
+                  ->orWhere('keterangan', 'like', "%{$search}%")
+                  ->orWhereHas('helm', function ($qh) use ($search) {
+                      $qh->where('nama_helm', 'like', "%{$search}%")
+                         ->orWhereHas('merk', fn ($qm) => $qm->where('nama_merk', 'like', "%{$search}%"));
+                  })
+                  ->orWhereHas('user', function ($qu) use ($search) {
+                      $qu->where('nama_lengkap', 'like', "%{$search}%")
+                         ->orWhere('username', 'like', "%{$search}%");
+                  });
+            });
+        }
+
+        $bmAgg = (clone $stokMasukQuery)
+            ->setEagerLoads([])
+            ->toBase()
+            ->selectRaw('
+                COUNT(*) as total_frekuensi,
+                COALESCE(SUM(jumlah), 0) as total_unit,
+                COALESCE(SUM(jumlah * COALESCE(harga_awal, 0)), 0) as total_modal
+            ')
+            ->first();
+
+        $bmKpi = [
+            'total_unit'      => (int) ($bmAgg->total_unit ?? 0),
+            'total_frekuensi' => (int) ($bmAgg->total_frekuensi ?? 0),
+            'total_modal'     => (float) ($bmAgg->total_modal ?? 0),
+        ];
+
+        $petugasUsers = User::where(function ($q) {
+            $q->whereHas('role', function ($rq) {
+                $rq->whereRaw('LOWER(nama_role) IN (?, ?)', ['karyawan', 'owner']);
+            })->orWhereIn('id_role', [1, 2]);
+        })->orderBy('nama_lengkap')->get();
+        if ($petugasUsers->isEmpty()) {
+            $petugasUsers = User::orderBy('nama_lengkap')->get();
+        }
+
+        $stok_masuks = $stokMasukQuery
+            ->orderBy('tgl_masuk', 'desc')
             ->orderBy('id_stok_masuk', 'desc')
-            ->paginate(15, ['*'], 'riwayat_page')
+            ->paginate(15, ['*'], 'bm_page')
             ->withQueryString();
 
         return view('admin.produk.index', compact(
@@ -123,6 +237,8 @@ class ProdukController extends Controller
             'amanCount',
             'produkHabis',
             'totalMerk',
+            'belumIsiHppCount',
+            'totalNilaiModal',
             'merks',
             'kategoris',
             'produks',
@@ -132,7 +248,17 @@ class ProdukController extends Controller
             'countPerluRestok',
             'countHabis',
             'countTersedia',
-            'stok_masuks'
+            'stok_masuks',
+            'totalRiwayatStok',
+            'totalBarangMasuk',
+            'bmKpi',
+            'bmUser',
+            'bmMerk',
+            'bmKategori',
+            'bmPeriod',
+            'bmStartDate',
+            'bmEndDate',
+            'petugasUsers'
         ));
     }
 
@@ -147,17 +273,25 @@ class ProdukController extends Controller
 
     public function store(Request $request)
     {
-        $request->validate([
+        $user = Auth::guard('web')->user();
+        $isOwner = $user ? $user->isOwner() : false;
+
+        $rules = [
             'nama_helm'   => 'required|string|max:100',
             'id_merk'     => 'required|exists:merk,id_merk',
             'id_kategori' => 'required|exists:kategori,id_kategori',
-            'harga_awal'  => 'required|numeric|min:0',
             'harga_jual'  => 'required|numeric|min:0',
             'gambar'      => 'nullable|image|mimes:jpg,jpeg,png,webp|max:2048',
             'deskripsi'   => 'nullable|string',
             'warna'       => 'nullable|array',
             'ukuran'      => 'nullable|array',
-        ]);
+        ];
+
+        if ($isOwner) {
+            $rules['harga_awal'] = 'required|numeric|min:0';
+        }
+
+        $request->validate($rules);
 
         DB::beginTransaction();
 
@@ -171,6 +305,7 @@ class ProdukController extends Controller
 
             $warna_summary = implode(', ', $request->warna ?? []);
             $ukuran_summary = implode(', ', $request->ukuran ?? []);
+            $hargaAwal = $isOwner ? (float) $request->harga_awal : 0;
 
             $helm = Helm::create([
                 'id_merk'     => $request->id_merk,
@@ -178,7 +313,7 @@ class ProdukController extends Controller
                 'nama_helm'   => $request->nama_helm,
                 'warna'       => $warna_summary,
                 'ukuran'      => $ukuran_summary,
-                'harga_awal'  => $request->harga_awal,
+                'harga_awal'  => $hargaAwal,
                 'harga_jual'  => $request->harga_jual,
                 'stok'        => 0,
                 'deskripsi'   => $request->deskripsi,
@@ -187,7 +322,6 @@ class ProdukController extends Controller
 
             // Simpan Varian & Hitung Total Stok
             $total_stok = 0;
-            $user = Auth::guard('web')->user();
 
             if ($request->has('variant_stok') && is_array($request->variant_stok)) {
                 foreach ($request->variant_stok as $key => $stok) {
@@ -229,7 +363,7 @@ class ProdukController extends Controller
             DB::commit();
 
             return redirect()->route('admin.produk.index')
-                ->with('success', "Produk {$helm->nama_helm} berhasil ditambahkan!");
+                ->with('success', "Produk {$helm->nama_helm} berhasil ditambahkan.");
         } catch (\Exception $e) {
             DB::rollBack();
             return back()->with('error', 'Gagal menambahkan produk: ' . $e->getMessage())->withInput();
@@ -271,17 +405,25 @@ class ProdukController extends Controller
 
     public function update(Request $request, Helm $produk)
     {
-        $request->validate([
+        $user = Auth::guard('web')->user();
+        $isOwner = $user ? $user->isOwner() : false;
+
+        $rules = [
             'nama_helm'   => 'required|string|max:100',
             'id_merk'     => 'required|exists:merk,id_merk',
             'id_kategori' => 'required|exists:kategori,id_kategori',
-            'harga_awal'  => 'required|numeric|min:0',
             'harga_jual'  => 'required|numeric|min:0',
             'gambar'      => 'nullable|image|mimes:jpg,jpeg,png,webp|max:2048',
             'deskripsi'   => 'nullable|string',
             'warna'       => 'nullable|array',
             'ukuran'      => 'nullable|array',
-        ]);
+        ];
+
+        if ($isOwner) {
+            $rules['harga_awal'] = 'required|numeric|min:0';
+        }
+
+        $request->validate($rules);
 
         DB::beginTransaction();
 
@@ -298,6 +440,7 @@ class ProdukController extends Controller
 
             $warna_summary = implode(', ', $request->warna ?? []);
             $ukuran_summary = implode(', ', $request->ukuran ?? []);
+            $hargaAwal = $isOwner ? (float) $request->harga_awal : $produk->harga_awal;
 
             $produk->update([
                 'id_merk'     => $request->id_merk,
@@ -305,7 +448,7 @@ class ProdukController extends Controller
                 'nama_helm'   => $request->nama_helm,
                 'warna'       => $warna_summary,
                 'ukuran'      => $ukuran_summary,
-                'harga_awal'  => $request->harga_awal,
+                'harga_awal'  => $hargaAwal,
                 'harga_jual'  => $request->harga_jual,
                 'deskripsi'   => $request->deskripsi,
                 'gambar'      => $gambar,
@@ -313,7 +456,6 @@ class ProdukController extends Controller
 
             $keptVariantIds = [];
             $total_stok = 0;
-            $user = Auth::guard('web')->user();
 
             if ($request->has('variant_stok') && is_array($request->variant_stok)) {
                 foreach ($request->variant_stok as $key => $stok) {
@@ -387,7 +529,7 @@ class ProdukController extends Controller
             DB::commit();
 
             return redirect()->route('admin.produk.index')
-                ->with('success', "Produk {$produk->nama_helm} berhasil diperbarui!");
+                ->with('success', "Produk {$produk->nama_helm} berhasil disimpan.");
         } catch (\Exception $e) {
             DB::rollBack();
             return back()->with('error', 'Gagal memperbarui produk: ' . $e->getMessage())->withInput();

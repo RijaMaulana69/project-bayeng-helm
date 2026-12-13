@@ -1,305 +1,552 @@
 @extends('layouts.admin')
 
-@section('title', $isOwner ? 'Dashboard Bisnis' : 'Dashboard Kasir')
-@section('page-title', $isOwner ? 'Ringkasan Toko' : 'Dashboard Kasir')
+@section('title', 'Beranda')
+@section('page-title', 'Beranda')
 
 @section('content')
 
 {{-- ========================================================================= --}}
-{{-- A. TAMPILAN KHUSUS KARYAWAN (Kasir & Staf Gerai - Frontline Operations)   --}}
+{{-- A. DASHBOARD KASIR / KARYAWAN (OPERASIONAL HARIAN GERAI)                  --}}
 {{-- ========================================================================= --}}
 @if(!$isOwner)
-<div class="space-y-3.5 sm:space-y-4">
+<div class="space-y-4 w-full">
 
-    {{-- 1. Bilah Cepat Validasi Kode Pickup & Sapaan Kasir --}}
-    <div class="bg-white p-3.5 sm:p-4 rounded-xl border border-slate-200/90 shadow-2xs space-y-3">
-        <h1 class="text-sm sm:text-base font-bold text-slate-900 tracking-tight">
-            Halo, {{ $user->nama_lengkap }}
-        </h1>
+    {{-- 1. Cek Kode Pickup --}}
+    <section class="bg-white rounded-xl border border-slate-200/90 shadow-2xs p-3.5 sm:p-4 space-y-2.5">
+        <label for="pickup_input_karyawan" class="block text-xs sm:text-sm font-bold text-slate-900">
+            Cek Kode Pickup
+        </label>
+
         <form action="{{ route('admin.pickup.validasi') }}" method="POST" class="flex items-center gap-2">
             @csrf
-            <div class="relative flex-1">
+            <div class="relative flex-1 min-w-0">
                 <span class="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-400">
                     <i class="fa-solid fa-barcode text-sm"></i>
                 </span>
-                <input type="text" 
+                <input type="text"
                        id="pickup_input_karyawan"
-                       name="kode_pickup" 
-                       placeholder="Masukkan kode pickup..." 
-                       required 
+                       name="kode_pickup"
+                       placeholder="Contoh: PKP-449362"
+                       required
                        autocomplete="off"
-                       class="w-full h-10 pl-10 pr-4 text-xs sm:text-sm bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:border-slate-400 focus:outline-none uppercase font-mono tracking-wider transition-all placeholder:normal-case placeholder:font-sans placeholder:tracking-normal placeholder:text-slate-400">
+                       class="w-full h-11 pl-10 pr-4 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:border-slate-900 focus:outline-none uppercase font-mono font-semibold tracking-wider text-slate-900 transition-colors placeholder:normal-case placeholder:font-sans placeholder:font-normal placeholder:tracking-normal placeholder:text-slate-400">
             </div>
-            <button type="submit" 
-                    class="h-10 px-4 sm:px-5 rounded-xl bg-slate-900 hover:bg-slate-800 active:bg-slate-950 text-white text-xs sm:text-sm font-semibold inline-flex items-center justify-center shadow-2xs transition-colors cursor-pointer shrink-0">
-                <span>Validasi</span>
+            <button type="submit"
+                    class="h-11 px-4 sm:px-5 rounded-xl bg-slate-900 hover:bg-slate-800 active:bg-slate-950 text-white text-xs sm:text-sm font-semibold inline-flex items-center justify-center gap-1.5 shadow-2xs transition-colors cursor-pointer shrink-0">
+                <i class="fa-solid fa-magnifying-glass text-xs"></i>
+                <span>Cek Kode</span>
             </button>
         </form>
-    </div>
+    </section>
 
-    {{-- 3. Antrean Tindakan Kasir (2 Kolom di Mobile, 4 Kolom di Desktop) --}}
-    <div class="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-3">
-        {{-- 1. Siap Diambil di Gerai --}}
-        <a href="{{ route('admin.pickup.index') }}" 
-           wire:navigate
-           class="bg-white rounded-xl border border-slate-200/90 p-3 sm:p-3.5 shadow-2xs space-y-1 hover:border-slate-300 transition-colors group block">
-            <div class="flex items-center justify-between text-slate-400">
-                <span class="text-[11px] font-semibold text-slate-500">Ambil di Toko</span>
-                <i class="fa-solid fa-box-open text-xs text-emerald-600"></i>
-            </div>
-            <div class="text-base sm:text-xl font-extrabold tracking-tight text-slate-900">
-                {{ $pesanan_siap_ambil }} <span class="text-[11px] font-normal text-slate-400">order</span>
-            </div>
-            <div class="text-[11px] text-emerald-600 font-medium truncate">
-                {{ $pickup_unpaid_count }} bayar di kasir
-            </div>
-        </a>
+    {{-- 2. Ringkasan Hari Ini (Statis Tanpa Aksi) --}}
+    <section class="bg-white rounded-xl border border-slate-200/90 shadow-2xs overflow-hidden">
+        <div class="px-4 py-2.5 border-b border-slate-100 flex items-center justify-between gap-2">
+            <h2 class="text-xs font-semibold text-slate-700">Ringkasan Hari Ini</h2>
+            <span class="text-[11px] font-medium text-slate-400 tabular-nums">
+                {{ now()->translatedFormat('l, d M Y') }}
+            </span>
+        </div>
 
-        {{-- 2. Perlu Disiapkan di Rak --}}
-        <a href="{{ route('admin.pesanan.index', ['status' => 'processing']) }}" 
-           wire:navigate
-           class="bg-white rounded-xl border border-slate-200/90 p-3 sm:p-3.5 shadow-2xs space-y-1 hover:border-slate-300 transition-colors group block">
-            <div class="flex items-center justify-between text-slate-400">
-                <span class="text-[11px] font-semibold text-slate-500">Perlu Disiapkan</span>
-                <i class="fa-solid fa-dolly text-xs text-sky-600"></i>
+        <div class="dash-grid-4">
+            {{-- 1. Penjualan Selesai --}}
+            <div class="p-3.5 sm:p-4 space-y-1">
+                <p class="text-[11px] sm:text-xs font-medium text-slate-500">Penjualan Selesai</p>
+                <p class="text-lg sm:text-xl font-bold tracking-tight text-slate-900 tabular-nums truncate">
+                    {{ format_rupiah($omzet_hari_ini) }}
+                </p>
+                <p class="text-[11px] text-slate-500 tabular-nums truncate">
+                    {{ number_format($kas_tunai_hari_ini_count, 0, ',', '.') }} tunai &middot; {{ number_format($non_tunai_hari_ini_count, 0, ',', '.') }} non-tunai
+                </p>
             </div>
-            <div class="text-base sm:text-xl font-extrabold tracking-tight text-slate-900">
-                {{ $pesanan_perlu_disiapkan }} <span class="text-[11px] font-normal text-slate-400">order</span>
-            </div>
-            <div class="text-[11px] text-slate-400 font-medium truncate">
-                Siapkan di rak
-            </div>
-        </a>
 
-        {{-- 3. Verifikasi Bukti Transfer --}}
-        <a href="{{ route('admin.pesanan.index', ['status' => 'pending']) }}" 
-           wire:navigate
-           class="bg-white rounded-xl border border-slate-200/90 p-3 sm:p-3.5 shadow-2xs space-y-1 hover:border-slate-300 transition-colors group block">
-            <div class="flex items-center justify-between text-slate-400">
-                <span class="text-[11px] font-semibold text-slate-500">Pembayaran</span>
-                <i class="fa-solid fa-file-invoice text-xs text-amber-500"></i>
+            {{-- 2. Helm Terjual --}}
+            <div class="p-3.5 sm:p-4 space-y-1">
+                <p class="text-[11px] sm:text-xs font-medium text-slate-500">Helm Terjual</p>
+                <p class="text-lg sm:text-xl font-bold tracking-tight text-slate-900 tabular-nums">
+                    {{ number_format($helm_terjual_hari_ini, 0, ',', '.') }} <span class="text-xs font-medium text-slate-400">pcs</span>
+                </p>
+                <p class="text-[11px] text-slate-500 tabular-nums truncate">
+                    Dari {{ number_format($kasir_selesai_hari_ini, 0, ',', '.') }} transaksi
+                </p>
             </div>
-            <div class="text-base sm:text-xl font-extrabold tracking-tight {{ $pesanan_pending_count > 0 ? 'text-amber-600' : 'text-slate-900' }}">
-                {{ $pesanan_pending_count }} <span class="text-[11px] font-normal text-slate-400">order</span>
-            </div>
-            <div class="text-[11px] {{ $pesanan_pending_count > 0 ? 'text-amber-600 font-medium' : 'text-slate-400' }} truncate">
-                {{ $pesanan_pending_count > 0 ? 'Perlu cek bukti' : 'Terverifikasi' }}
-            </div>
-        </a>
 
-        {{-- 4. Stok Fisik Habis di Rak --}}
-        <a href="{{ route('admin.produk.index', ['stok_filter' => 'habis']) }}" 
-           wire:navigate
-           class="bg-white rounded-xl border border-slate-200/90 p-3 sm:p-3.5 shadow-2xs space-y-1 hover:border-slate-300 transition-colors group block">
-            <div class="flex items-center justify-between text-slate-400">
-                <span class="text-[11px] font-semibold text-slate-500">Stok Habis</span>
-                <i class="fa-solid fa-boxes-packing text-xs text-rose-500"></i>
+            {{-- 3. Pesanan Masuk --}}
+            <div class="p-3.5 sm:p-4 space-y-1">
+                <p class="text-[11px] sm:text-xs font-medium text-slate-500">Pesanan Masuk</p>
+                <p class="text-lg sm:text-xl font-bold tracking-tight text-slate-900 tabular-nums">
+                    {{ number_format($pesanan_hari_ini, 0, ',', '.') }} <span class="text-xs font-medium text-slate-400">pesanan</span>
+                </p>
+                <p class="text-[11px] text-slate-500 tabular-nums truncate">
+                    {{ number_format($order_hari_ini_kasir, 0, ',', '.') }} bayar di kasir &middot; {{ number_format($order_hari_ini_online, 0, ',', '.') }} non-tunai
+                </p>
             </div>
-            <div class="text-base sm:text-xl font-extrabold tracking-tight {{ $varian_habis_count > 0 ? 'text-rose-600' : 'text-slate-900' }}">
-                {{ $varian_habis_count }} <span class="text-[11px] font-normal text-slate-400">varian</span>
-            </div>
-            <div class="text-[11px] {{ $varian_habis_count > 0 ? 'text-rose-600 font-medium' : 'text-slate-400' }} truncate">
-                {{ $varian_habis_count > 0 ? 'Perlu restok' : 'Stok rak aman' }}
-            </div>
-        </a>
-    </div>
 
-    {{-- 4. Meja Kasir: Antrean Pelanggan & Cek Fisik Helm --}}
-    <div class="grid grid-cols-1 lg:grid-cols-12 gap-3.5 sm:gap-4 items-start">
-        
-        {{-- Antrean Siap Ambil (7 Cols) --}}
-        <div class="lg:col-span-7 bg-white rounded-xl border border-slate-200/90 shadow-2xs overflow-hidden" x-data="{ pickupFilter: 'all' }">
-            <div class="p-3 sm:px-4 sm:py-3.5 border-b border-slate-100 flex items-center justify-between">
-                <div class="flex items-center gap-2">
-                    <h3 class="text-xs sm:text-sm font-bold text-slate-900">Antrean Ambil Pesanan</h3>
-                    <span class="px-1.5 py-0.5 rounded-full text-[10px] font-bold bg-slate-100 text-slate-600">
-                        {{ $pesanan_siap_ambil }}
-                    </span>
+            {{-- 4. Lewat Batas Ambil --}}
+            <div class="p-3.5 sm:p-4 space-y-1">
+                <p class="text-[11px] sm:text-xs font-medium text-slate-500">Lewat Batas Ambil</p>
+                <p class="text-lg sm:text-xl font-bold tracking-tight tabular-nums {{ $pesanan_lewat_batas_ambil > 0 ? 'text-amber-600' : 'text-slate-900' }}">
+                    {{ number_format($pesanan_lewat_batas_ambil, 0, ',', '.') }} <span class="text-xs font-medium text-slate-400">pesanan</span>
+                </p>
+                <p class="text-[11px] tabular-nums truncate {{ $pesanan_lewat_batas_ambil > 0 ? 'text-amber-700 font-medium' : 'text-slate-500' }}">
+                    @if($pesanan_lewat_batas_ambil > 0)
+                        Melewati batas 3 hari
+                    @else
+                        {{ number_format($pesanan_batas_hari_ini, 0, ',', '.') }} berakhir hari ini
+                    @endif
+                </p>
+            </div>
+        </div>
+    </section>
+
+    {{-- 3. Dua Kolom Utama: Antrean Ambil di Toko & Stok Perlu Diisi --}}
+    @php
+        $pickupTabs = [
+            'all' => [
+                'label' => 'Semua',
+                'count' => $pesanan_siap_ambil,
+                'items' => $pesanan_pickup,
+                'empty_title' => 'Belum ada antrean',
+                'empty_desc' => 'Semua pesanan siap ambil sudah dilayani.',
+                'url' => route('admin.pesanan.index', ['status' => 'ready']),
+                'count_class' => 'text-slate-400',
+            ],
+            'unpaid' => [
+                'label' => 'Bayar Kasir',
+                'count' => $pickup_unpaid_count,
+                'items' => $pesanan_pickup_unpaid,
+                'empty_title' => 'Tidak ada tagihan di kasir',
+                'empty_desc' => 'Semua pesanan siap ambil sudah dibayar online.',
+                'url' => route('admin.pesanan.index', ['status' => 'ready', 'metode_bayar' => 'tunai']),
+                'count_class' => $pickup_unpaid_count > 0 ? 'text-amber-600 font-semibold' : 'text-slate-400',
+            ],
+            'ready' => [
+                'label' => 'Lunas',
+                'count' => $pickup_ready_count,
+                'items' => $pesanan_pickup_ready,
+                'empty_title' => 'Belum ada pesanan lunas',
+                'empty_desc' => 'Pesanan lunas yang siap diambil akan muncul di sini.',
+                'url' => route('admin.pesanan.index', ['status' => 'ready']),
+                'count_class' => $pickup_ready_count > 0 ? 'text-emerald-600 font-semibold' : 'text-slate-400',
+            ],
+        ];
+
+        $stokTabs = [
+            'all' => [
+                'label' => 'Semua',
+                'variant_count' => $total_stok_kritis,
+                'model_count' => $stok_kritis_model_count,
+                'items' => $stok_kritis_helm,
+                'stok_filter' => 'kritis_habis',
+                'empty_title' => 'Semua stok aman',
+                'empty_desc' => 'Semua varian memiliki stok di atas 3 pcs.',
+                'count_class' => 'text-slate-400',
+            ],
+            'habis' => [
+                'label' => 'Habis',
+                'variant_count' => $varian_habis_count,
+                'model_count' => $stok_habis_model_count,
+                'items' => $stok_habis_helm,
+                'stok_filter' => 'habis',
+                'empty_title' => 'Tidak ada stok habis',
+                'empty_desc' => 'Semua varian masih tersedia.',
+                'count_class' => $varian_habis_count > 0 ? 'text-rose-600 font-semibold' : 'text-slate-400',
+            ],
+            'menipis' => [
+                'label' => 'Menipis',
+                'variant_count' => $varian_menipis_count,
+                'model_count' => $stok_menipis_model_count,
+                'items' => $stok_menipis_helm,
+                'stok_filter' => 'menipis',
+                'empty_title' => 'Tidak ada stok menipis',
+                'empty_desc' => 'Tidak ada varian tersisa 1–3 pcs.',
+                'count_class' => $varian_menipis_count > 0 ? 'text-amber-600 font-semibold' : 'text-slate-400',
+            ],
+        ];
+    @endphp
+
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
+
+        {{-- Antrean Ambil di Toko (7 Cols) --}}
+        <section class="lg:col-span-7 bg-white rounded-xl border border-slate-200/90 shadow-2xs overflow-hidden"
+                 x-data="{ pickupFilter: 'all', showAllRows: false }">
+            <div class="px-4 py-3.5 border-b border-slate-100 flex items-start justify-between gap-3">
+                <div class="min-w-0">
+                    <div class="flex items-center gap-2">
+                        <h2 class="text-sm font-bold text-slate-900 truncate">Antrean Ambil di Toko</h2>
+                        <span class="px-2 py-0.5 rounded-md text-xs font-bold bg-slate-100 text-slate-700 tabular-nums shrink-0">
+                            {{ number_format($pesanan_siap_ambil, 0, ',', '.') }}
+                        </span>
+                    </div>
+                    <p class="text-[11px] sm:text-xs text-slate-500 mt-0.5 truncate">
+                        @if($pesanan_siap_ambil > 0)
+                            <span class="font-medium text-amber-700 tabular-nums">{{ number_format($pickup_unpaid_count, 0, ',', '.') }} bayar di kasir</span>
+                            <span class="text-slate-300 mx-1">&middot;</span>
+                            <span class="font-medium text-emerald-700 tabular-nums">{{ number_format($pickup_ready_count, 0, ',', '.') }} lunas</span>
+                        @else
+                            Belum ada pelanggan menunggu di kasir
+                        @endif
+                    </p>
                 </div>
-                <a href="{{ route('admin.pickup.index') }}" wire:navigate class="text-xs font-semibold text-slate-600 hover:text-slate-900 inline-flex items-center gap-1 transition-colors">
+
+                <a href="{{ route('admin.pesanan.index', ['status' => 'ready']) }}"
+                   class="text-xs font-semibold text-blue-600 hover:text-blue-700 inline-flex items-center gap-1 shrink-0 pt-0.5 transition-colors">
                     <span>Lihat Semua</span>
                     <i class="fa-solid fa-chevron-right text-[10px]"></i>
                 </a>
             </div>
 
-            {{-- Segmented Control Tabs --}}
-            <div class="p-2 sm:px-3 sm:py-2 bg-slate-50/70 border-b border-slate-100">
-                <div class="grid grid-cols-3 gap-1 p-0.5 bg-slate-200/60 rounded-lg text-xs">
-                    <button type="button" 
-                            @click="pickupFilter = 'all'"
-                            :class="pickupFilter === 'all' ? 'bg-white text-slate-900 font-bold shadow-2xs' : 'text-slate-600 hover:text-slate-900 font-medium'"
-                            class="py-1 text-center rounded-md text-[11px] sm:text-xs transition-all cursor-pointer truncate">
-                        Semua ({{ $pesanan_siap_ambil }})
-                    </button>
-                    <button type="button" 
-                            @click="pickupFilter = 'unpaid'"
-                            :class="pickupFilter === 'unpaid' ? 'bg-white text-amber-700 font-bold shadow-2xs' : 'text-slate-600 hover:text-amber-700 font-medium'"
-                            class="py-1 text-center rounded-md text-[11px] sm:text-xs transition-all cursor-pointer truncate">
-                        <span class="sm:hidden">Bayar</span><span class="hidden sm:inline">Bayar di Kasir</span> ({{ $pickup_unpaid_count }})
-                    </button>
-                    <button type="button" 
-                            @click="pickupFilter = 'ready'"
-                            :class="pickupFilter === 'ready' ? 'bg-white text-emerald-700 font-bold shadow-2xs' : 'text-slate-600 hover:text-emerald-700 font-medium'"
-                            class="py-1 text-center rounded-md text-[11px] sm:text-xs transition-all cursor-pointer truncate">
-                        <span class="sm:hidden">Lunas</span><span class="hidden sm:inline">Sudah Lunas</span> ({{ $pickup_ready_count }})
-                    </button>
-                </div>
-            </div>
-
-            <div class="divide-y divide-slate-100">
-                @forelse ($pesanan_pickup as $pesanan)
-                    @php
-                        $firstDetail = $pesanan->details->first();
-                        $itemsSummary = $firstDetail ? ($firstDetail->helm->nama_helm ?? 'Helm') : 'Item Helm';
-                        $extraCount = $pesanan->details->count() - 1;
-                        $isPaid = $pesanan->status === 'ready';
-                    @endphp
-                    <form action="{{ route('admin.pickup.validasi') }}" method="POST"
-                          x-show="pickupFilter === 'all' || (pickupFilter === 'unpaid' && '{{ $pesanan->status }}' === 'unpaid_pickup') || (pickupFilter === 'ready' && '{{ $pesanan->status }}' === 'ready')">
-                        @csrf
-                        <input type="hidden" name="kode_pickup" value="{{ $pesanan->kode_pickup }}">
-                        <button type="submit" class="w-full text-left p-3 sm:px-4 sm:py-3 flex items-center justify-between gap-3 hover:bg-slate-50/80 transition-colors group cursor-pointer">
-                            <div class="min-w-0 flex-1 space-y-0.5">
-                                <div class="flex items-center gap-1.5 truncate">
-                                    <span class="font-mono font-bold text-xs text-slate-900 group-hover:text-blue-600 transition-colors shrink-0">
-                                        {{ $pesanan->kode_pickup }}
-                                    </span>
-                                    <span class="text-slate-300">·</span>
-                                    <span class="text-xs font-medium text-slate-700 truncate">
-                                        {{ $pesanan->pelanggan->nama ?? ($pesanan->penerima ?? 'Pelanggan') }}
-                                    </span>
-                                </div>
-                                <p class="text-[11px] text-slate-500 truncate">
-                                    {{ $itemsSummary }}{{ $extraCount > 0 ? ' +' . $extraCount . ' item' : '' }}
-                                </p>
-                            </div>
-
-                            <div class="shrink-0 flex items-center gap-1.5 self-center">
-                                @if($isPaid)
-                                    <span class="px-2 py-0.5 rounded-md text-[10px] sm:text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200/80">
-                                        Lunas
-                                    </span>
-                                @else
-                                    <span class="px-2 py-0.5 rounded-md text-[10px] sm:text-xs font-semibold bg-amber-50 text-amber-700 border border-amber-200/80">
-                                        Bayar di Kasir
-                                    </span>
-                                @endif
-                                <i class="fa-solid fa-chevron-right text-[10px] text-slate-300 group-hover:text-slate-500 transition-colors"></i>
-                            </div>
-                        </button>
-                    </form>
-                @empty
-                    <div class="p-8 text-center text-xs text-slate-400 space-y-1">
-                        <i class="fa-solid fa-circle-check text-2xl text-slate-300 block mb-1"></i>
-                        <p class="font-medium text-slate-600">Tidak ada antrean pickup</p>
-                        <p class="text-[11px] text-slate-400">Semua pesanan siap ambil sudah selesai dilayani.</p>
-                    </div>
-                @endforelse
-            </div>
-
-            @if($pesanan_siap_ambil > 0)
-                <div class="p-2.5 bg-slate-50/60 border-t border-slate-100 text-center">
-                    <a href="{{ route('admin.pickup.index') }}" wire:navigate class="text-xs font-semibold text-slate-600 hover:text-slate-900 inline-flex items-center gap-1.5 transition-colors">
-                        <span>Buka Halaman Kasir Pickup ({{ $pesanan_siap_ambil }})</span>
-                        <i class="fa-solid fa-arrow-right text-[10px]"></i>
-                    </a>
-                </div>
-            @endif
-        </div>
-
-        {{-- Stok Kritis di Rak Toko (5 Cols) --}}
-        <div class="lg:col-span-5 bg-white rounded-xl border border-slate-200/90 shadow-2xs overflow-hidden">
-            <div class="p-3 sm:px-4 sm:py-3.5 border-b border-slate-100 flex items-center justify-between">
-                <div class="flex items-center gap-2">
-                    <h3 class="text-xs sm:text-sm font-bold text-slate-900">Peringatan Stok</h3>
-                    @if($stok_kritis_helm->count() > 0)
-                        <span class="px-1.5 py-0.5 rounded-full text-[10px] font-bold bg-rose-50 text-rose-600 border border-rose-200/60">
-                            {{ $stok_kritis_helm->count() }} model
+            {{-- Filter Pill Ringkas --}}
+            <div class="hide-scrollbar px-4 py-2.5 bg-slate-50/50 border-b border-slate-100 flex items-center gap-1.5 overflow-x-auto">
+                @foreach ($pickupTabs as $tabKey => $cfg)
+                    <button type="button"
+                            @click="pickupFilter = '{{ $tabKey }}'"
+                            :class="pickupFilter === '{{ $tabKey }}' ? 'bg-slate-900 text-white font-semibold border-slate-900' : 'bg-white text-slate-600 hover:bg-slate-100 border-slate-200/80 font-medium'"
+                            class="px-3 py-1 rounded-full border text-xs whitespace-nowrap transition-colors inline-flex items-center gap-1.5 cursor-pointer shrink-0">
+                        <span>{{ $cfg['label'] }}</span>
+                        <span class="text-[11px] tabular-nums"
+                              :class="pickupFilter === '{{ $tabKey }}' ? 'text-slate-300' : '{{ $cfg['count_class'] }}'">
+                            {{ number_format($cfg['count'], 0, ',', '.') }}
                         </span>
+                    </button>
+                @endforeach
+            </div>
+
+            @foreach ($pickupTabs as $tabKey => $cfg)
+                <div x-show="pickupFilter === '{{ $tabKey }}'" @if($tabKey !== 'all') x-cloak @endif>
+                    <div class="divide-y divide-slate-100">
+                        @forelse ($cfg['items'] as $idx => $pesanan)
+                            @php
+                                $firstDetail = $pesanan->details->first();
+                                $itemsSummary = $firstDetail ? ($firstDetail->helm->nama_helm ?? ($firstDetail->nama_helm ?? 'Helm')) : 'Produk';
+                                $qty = (int) ($firstDetail->qty ?? 1);
+                                $variantParts = array_values(array_filter([
+                                    ($firstDetail && $firstDetail->warna && $firstDetail->warna !== '-') ? $firstDetail->warna : null,
+                                    ($firstDetail && $firstDetail->ukuran && $firstDetail->ukuran !== '-') ? $firstDetail->ukuran : null,
+                                ]));
+                                $variantLabel = count($variantParts) > 0 ? ' (' . implode(', ', $variantParts) . ')' : '';
+                                $extraCount = max(0, $pesanan->details->count() - 1);
+                                $isCashOnPickup = ($pesanan->status === 'unpaid_pickup' || $pesanan->metode_bayar === 'tunai');
+                                $customerName = $pesanan->pelanggan->nama ?? ($pesanan->penerima ?? 'Pelanggan');
+                            @endphp
+                            <a href="{{ route('admin.pesanan.show', $pesanan->id_pesanan) }}"
+                               @if($tabKey === 'all') x-show="showAllRows || {{ $idx }} < 6" @if($idx >= 6) x-cloak @endif @endif
+                               class="px-4 py-3 flex items-center justify-between gap-3 hover:bg-slate-50/80 active:bg-slate-100/60 transition-colors group">
+                                <div class="flex items-center gap-3 min-w-0 flex-1">
+                                    <div class="w-10 h-10 rounded-lg bg-slate-50 border border-slate-200/70 overflow-hidden shrink-0">
+                                        @if($firstDetail && $firstDetail->helm)
+                                            <img src="{{ $firstDetail->helm->gambar_url }}"
+                                                 alt="{{ $itemsSummary }}"
+                                                 class="w-full h-full object-cover">
+                                        @else
+                                            <div class="w-full h-full flex items-center justify-center text-slate-400">
+                                                <i class="fa-solid fa-helmet-safety text-xs"></i>
+                                            </div>
+                                        @endif
+                                    </div>
+
+                                    <div class="min-w-0 flex-1 space-y-0.5">
+                                        <div class="flex items-center gap-1.5 min-w-0">
+                                            <span class="font-mono font-bold text-[11px] px-1.5 py-0.5 rounded bg-slate-100 text-slate-800 group-hover:bg-blue-50 group-hover:text-blue-700 transition-colors shrink-0">
+                                                {{ $pesanan->kode_pickup ?: $pesanan->no_pesanan }}
+                                            </span>
+                                            <span class="text-xs sm:text-sm font-semibold text-slate-900 truncate">
+                                                {{ $customerName }}
+                                            </span>
+                                        </div>
+                                        <p class="text-[11px] sm:text-xs text-slate-500 truncate">
+                                            {{ $qty }}x {{ $itemsSummary }}{{ $variantLabel }}{{ $extraCount > 0 ? ' +' . $extraCount . ' lainnya' : '' }}
+                                        </p>
+                                    </div>
+                                </div>
+
+                                <div class="shrink-0 flex items-center gap-2.5">
+                                    <div class="text-right space-y-0.5">
+                                        <p class="text-xs sm:text-sm font-bold text-slate-900 tabular-nums whitespace-nowrap">
+                                            {{ format_rupiah($pesanan->grand_total) }}
+                                        </p>
+                                        @if(!$isCashOnPickup)
+                                            <p class="inline-flex items-center justify-end gap-1 text-[11px] font-semibold text-emerald-700 whitespace-nowrap">
+                                                <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
+                                                <span>Lunas</span>
+                                            </p>
+                                        @else
+                                            <p class="inline-flex items-center justify-end gap-1 text-[11px] font-semibold text-amber-700 whitespace-nowrap">
+                                                <span class="w-1.5 h-1.5 rounded-full bg-amber-500"></span>
+                                                <span>Bayar Kasir</span>
+                                            </p>
+                                        @endif
+                                    </div>
+                                    <i class="fa-solid fa-chevron-right text-[10px] text-slate-300 group-hover:text-slate-500 transition-colors shrink-0"></i>
+                                </div>
+                            </a>
+                        @empty
+                            <div class="p-8 text-center text-xs text-slate-400 space-y-1.5">
+                                <i class="fa-solid fa-circle-check text-2xl text-slate-300 block"></i>
+                                <p class="text-sm font-semibold text-slate-700">{{ $cfg['empty_title'] }}</p>
+                                <p class="text-xs text-slate-400">{{ $cfg['empty_desc'] }}</p>
+                            </div>
+                        @endforelse
+                    </div>
+
+                    @if($cfg['items']->count() > 0 || $cfg['count'] > 0)
+                        <div class="px-4 py-2.5 bg-slate-50/60 border-t border-slate-100 flex items-center justify-between gap-2 text-xs">
+                            @if($tabKey === 'all' && $cfg['items']->count() > 6)
+                                <button type="button"
+                                        @click="showAllRows = !showAllRows"
+                                        class="font-semibold text-slate-600 hover:text-slate-900 cursor-pointer">
+                                    <span x-text="showAllRows ? 'Tampilkan 6 teratas' : 'Lihat {{ $cfg['items']->count() }} terbaru'"></span>
+                                </button>
+                            @else
+                                <span class="text-slate-500 tabular-nums">
+                                    {{ $cfg['items']->count() }} dari {{ number_format($cfg['count'], 0, ',', '.') }} pesanan
+                                </span>
+                            @endif
+
+                            <a href="{{ $cfg['url'] }}"
+                               class="font-semibold text-blue-600 hover:text-blue-700 inline-flex items-center gap-1 ml-auto shrink-0">
+                                <span>Lihat Semua ({{ number_format($cfg['count'], 0, ',', '.') }})</span>
+                                <i class="fa-solid fa-arrow-right text-[10px]"></i>
+                            </a>
+                        </div>
                     @endif
                 </div>
-                <a href="{{ route('admin.produk.index', ['stok_filter' => 'kritis_habis']) }}" wire:navigate class="text-xs font-semibold text-slate-600 hover:text-slate-900 inline-flex items-center gap-1 transition-colors">
-                    <span>Kelola Stok</span>
+            @endforeach
+        </section>
+
+        {{-- Stok Perlu Diisi (5 Cols) --}}
+        <section class="lg:col-span-5 bg-white rounded-xl border border-slate-200/90 shadow-2xs overflow-hidden"
+                 x-data="{ stokFilter: 'all' }">
+            <div class="px-4 py-3.5 border-b border-slate-100 flex items-start justify-between gap-3">
+                <div class="min-w-0">
+                    <div class="flex items-center gap-2">
+                        <h2 class="text-sm font-bold text-slate-900 truncate">Stok Perlu Diisi</h2>
+                        @if($total_stok_kritis > 0)
+                            <span class="px-2 py-0.5 rounded-md text-xs font-bold bg-rose-50 text-rose-600 tabular-nums shrink-0">
+                                {{ number_format($total_stok_kritis, 0, ',', '.') }}
+                            </span>
+                        @else
+                            <span class="px-2 py-0.5 rounded-md text-xs font-bold bg-emerald-50 text-emerald-700 shrink-0">
+                                Aman
+                            </span>
+                        @endif
+                    </div>
+                    <p class="text-[11px] sm:text-xs text-slate-500 mt-0.5 truncate tabular-nums">
+                        @if($total_stok_kritis > 0)
+                            {{ number_format($total_stok_kritis, 0, ',', '.') }} varian di {{ number_format($stok_kritis_model_count, 0, ',', '.') }} model (&le; 3 pcs)
+                        @else
+                            Semua varian memiliki stok aman
+                        @endif
+                    </p>
+                </div>
+
+                <a href="{{ route('admin.stok.index', ['stok_filter' => 'kritis_habis']) }}"
+                   class="text-xs font-semibold text-blue-600 hover:text-blue-700 inline-flex items-center gap-1 shrink-0 pt-0.5 transition-colors">
+                    <span>Lihat Stok</span>
                     <i class="fa-solid fa-chevron-right text-[10px]"></i>
                 </a>
             </div>
 
-            <div class="divide-y divide-slate-100">
-                @forelse ($stok_kritis_helm as $helm)
-                    @php
-                        $habisCount = $helm->varian_habis_count;
-                        $menipisCount = $helm->varian_menipis_count;
-                        $sampleVarians = $helm->varians->take(2)->map(fn($v) => $v->warna . ' (' . $v->ukuran . ')')->join(', ');
-                        $extraVariansCount = $helm->varians->count() - 2;
-                    @endphp
-                    <a href="{{ route('admin.produk.index', ['search' => $helm->nama_helm]) }}" wire:navigate class="p-3 sm:px-4 sm:py-3 flex items-center justify-between gap-3 hover:bg-slate-50/80 transition-colors group">
-                        <div class="min-w-0 flex-1 space-y-0.5">
-                            <h4 class="text-xs font-semibold text-slate-900 group-hover:text-blue-600 transition-colors truncate">
-                                {{ $helm->nama_helm }}
-                            </h4>
-                            <p class="text-[11px] text-slate-500 truncate">
-                                {{ $sampleVarians }}{{ $extraVariansCount > 0 ? ' +' . $extraVariansCount . ' varian' : '' }}
-                            </p>
-                        </div>
+            {{-- Filter Kondisi Stok --}}
+            <div class="hide-scrollbar px-4 py-2.5 bg-slate-50/50 border-b border-slate-100 flex items-center gap-1.5 overflow-x-auto">
+                @foreach ($stokTabs as $tabKey => $cfg)
+                    <button type="button"
+                            @click="stokFilter = '{{ $tabKey }}'"
+                            :class="stokFilter === '{{ $tabKey }}' ? 'bg-slate-900 text-white font-semibold border-slate-900' : 'bg-white text-slate-600 hover:bg-slate-100 border-slate-200/80 font-medium'"
+                            class="px-3 py-1 rounded-full border text-xs whitespace-nowrap transition-colors inline-flex items-center gap-1.5 cursor-pointer shrink-0">
+                        <span>{{ $cfg['label'] }}</span>
+                        <span class="text-[11px] tabular-nums"
+                              :class="stokFilter === '{{ $tabKey }}' ? 'text-slate-300' : '{{ $cfg['count_class'] }}'">
+                            {{ number_format($cfg['variant_count'], 0, ',', '.') }}
+                        </span>
+                    </button>
+                @endforeach
+            </div>
 
-                        <div class="text-right shrink-0">
-                            @if($habisCount > 0)
-                                <span class="px-2 py-0.5 rounded-md text-[10px] font-semibold bg-rose-50 text-rose-700 border border-rose-200/80">
-                                    {{ $habisCount }} Habis
-                                </span>
-                            @else
-                                <span class="px-2 py-0.5 rounded-md text-[10px] font-semibold bg-amber-50 text-amber-700 border border-amber-200/80">
-                                    {{ $menipisCount }} Menipis
-                                </span>
-                            @endif
-                        </div>
-                    </a>
-                @empty
-                    <div class="p-8 text-center text-xs text-slate-400 space-y-1">
-                        <i class="fa-solid fa-circle-check text-2xl text-slate-300 block mb-1"></i>
-                        <p class="font-medium text-slate-600">Stok Rak Aman</p>
-                        <p class="text-[11px] text-slate-400">Seluruh stok varian helm di gerai tercukupi.</p>
+            @foreach ($stokTabs as $tabKey => $cfg)
+                <div x-show="stokFilter === '{{ $tabKey }}'" @if($tabKey !== 'all') x-cloak @endif>
+                    <div class="divide-y divide-slate-100">
+                        @forelse ($cfg['items'] as $helm)
+                            @php
+                                $habisCount = (int) ($helm->varian_habis_count ?? 0);
+                                $menipisCount = (int) ($helm->varian_menipis_count ?? 0);
+                                $sampleVarians = $helm->varians->take(2)->map(function ($v) {
+                                    $stokVal = max(0, (int) $v->stok);
+                                    return $v->warna . ' ' . $v->ukuran . ' (' . $stokVal . ')';
+                                })->join(', ');
+                                $extraVariansCount = max(0, $helm->varians->count() - 2);
+                            @endphp
+                            <a href="{{ route('admin.stok.index', ['search' => $helm->nama_helm, 'stok_filter' => $cfg['stok_filter']]) }}"
+                               class="px-4 py-3 flex items-center justify-between gap-3 hover:bg-slate-50/80 active:bg-slate-100/60 transition-colors group">
+                                <div class="flex items-center gap-3 min-w-0 flex-1">
+                                    <div class="w-10 h-10 rounded-lg bg-slate-50 border border-slate-200/70 overflow-hidden shrink-0">
+                                        <img src="{{ $helm->gambar_url }}"
+                                             alt="{{ $helm->nama_helm }}"
+                                             class="w-full h-full object-cover">
+                                    </div>
+
+                                    <div class="min-w-0 flex-1 space-y-0.5">
+                                        <p class="text-xs sm:text-sm font-semibold text-slate-900 group-hover:text-blue-600 transition-colors truncate">
+                                            {{ $helm->nama_helm }}
+                                        </p>
+                                        <p class="text-[11px] sm:text-xs text-slate-500 truncate">
+                                            {{ $sampleVarians }}{{ $extraVariansCount > 0 ? ' +' . $extraVariansCount . ' varian' : '' }}
+                                        </p>
+                                    </div>
+                                </div>
+
+                                <div class="shrink-0 flex items-center gap-2.5">
+                                    <div class="text-right tabular-nums space-y-0.5">
+                                        @if($tabKey === 'habis')
+                                            <p class="inline-flex items-center justify-end gap-1 text-xs font-bold text-rose-600 whitespace-nowrap">
+                                                <span class="w-1.5 h-1.5 rounded-full bg-rose-500"></span>
+                                                <span>{{ $habisCount }} habis</span>
+                                            </p>
+                                        @elseif($tabKey === 'menipis')
+                                            <p class="inline-flex items-center justify-end gap-1 text-xs font-bold text-amber-600 whitespace-nowrap">
+                                                <span class="w-1.5 h-1.5 rounded-full bg-amber-500"></span>
+                                                <span>{{ $menipisCount }} menipis</span>
+                                            </p>
+                                        @elseif($habisCount > 0 && $menipisCount > 0)
+                                            <p class="text-xs font-bold text-rose-600 whitespace-nowrap leading-tight">{{ $habisCount }} habis</p>
+                                            <p class="text-[11px] font-medium text-amber-600 whitespace-nowrap leading-tight">{{ $menipisCount }} menipis</p>
+                                        @elseif($habisCount > 0)
+                                            <p class="inline-flex items-center justify-end gap-1 text-xs font-bold text-rose-600 whitespace-nowrap">
+                                                <span class="w-1.5 h-1.5 rounded-full bg-rose-500"></span>
+                                                <span>{{ $habisCount }} habis</span>
+                                            </p>
+                                        @else
+                                            <p class="inline-flex items-center justify-end gap-1 text-xs font-bold text-amber-600 whitespace-nowrap">
+                                                <span class="w-1.5 h-1.5 rounded-full bg-amber-500"></span>
+                                                <span>{{ $menipisCount }} menipis</span>
+                                            </p>
+                                        @endif
+                                    </div>
+                                    <i class="fa-solid fa-chevron-right text-[10px] text-slate-300 group-hover:text-slate-500 transition-colors shrink-0"></i>
+                                </div>
+                            </a>
+                        @empty
+                            <div class="p-8 text-center text-xs text-slate-400 space-y-1.5">
+                                <i class="fa-solid fa-circle-check text-2xl text-emerald-500 block"></i>
+                                <p class="text-sm font-semibold text-slate-700">{{ $cfg['empty_title'] }}</p>
+                                <p class="text-xs text-slate-400">{{ $cfg['empty_desc'] }}</p>
+                            </div>
+                        @endforelse
                     </div>
-                @endforelse
-            </div>
 
-            <div class="p-2.5 bg-slate-50/60 border-t border-slate-100 text-center">
-                <a href="{{ route('admin.produk.index') }}" wire:navigate class="text-xs font-semibold text-slate-600 hover:text-slate-900 inline-flex items-center gap-1.5 transition-colors">
-                    <span>Lihat Semua Katalog Helm</span>
-                    <i class="fa-solid fa-arrow-right text-[10px]"></i>
-                </a>
-            </div>
-        </div>
+                    <div class="px-4 py-2.5 bg-slate-50/60 border-t border-slate-100 flex items-center justify-between gap-2 text-xs">
+                        <span class="text-slate-500 tabular-nums">
+                            {{ $cfg['items']->count() }} dari {{ number_format($cfg['model_count'], 0, ',', '.') }} model
+                        </span>
+                        <a href="{{ route('admin.stok.index', ['stok_filter' => $cfg['stok_filter']]) }}"
+                           class="font-semibold text-blue-600 hover:text-blue-700 inline-flex items-center gap-1 ml-auto shrink-0">
+                            <span>Isi Stok ({{ number_format($cfg['variant_count'], 0, ',', '.') }})</span>
+                            <i class="fa-solid fa-arrow-right text-[10px]"></i>
+                        </a>
+                    </div>
+                </div>
+            @endforeach
+        </section>
 
     </div>
 
 </div>
 
 {{-- ========================================================================= --}}
-{{-- B. TAMPILAN KHUSUS OWNER (Pemilik Toko - Financial & Executive Control)    --}}
+{{-- B. DASHBOARD OWNER (RINGKASAN PEMILIK TOKO)                               --}}
 {{-- ========================================================================= --}}
 @else
+@php
+    $ownerPeriods = [
+        'today'      => 'Hari Ini',
+        'yesterday'  => 'Kemarin',
+        '7days'      => '7 Hari',
+        '30days'     => '30 Hari',
+        'this_month' => 'Bulan Ini',
+        'all'        => 'Semua',
+    ];
+
+    $hasChartActivity = collect($owner_chart['omzet'] ?? [])->sum() > 0
+        || collect($owner_chart['orders'] ?? [])->sum() > 0;
+
+    $labaPrefix = $period_laba < 0 ? '-' : ($period_laba > 0 ? '+' : '');
+    $labaColor  = $period_laba < 0 ? 'text-rose-600' : ($period_laba > 0 ? 'text-emerald-600' : 'text-slate-900');
+
+    $ownerOrderTabs = [
+        'all' => [
+            'label'       => 'Semua',
+            'items'       => $pesanan_terbaru,
+            'empty_title' => 'Tidak ada transaksi',
+            'more_url'    => route('admin.owner.transaksi-karyawan.index'),
+        ],
+        'aktif' => [
+            'label'       => 'Aktif',
+            'items'       => $owner_orders_aktif,
+            'empty_title' => 'Tidak ada pesanan aktif',
+            'more_url'    => route('admin.owner.transaksi-karyawan.index', ['status' => 'aktif']),
+        ],
+        'completed' => [
+            'label'       => 'Selesai',
+            'items'       => $owner_orders_completed,
+            'empty_title' => 'Belum ada transaksi selesai',
+            'more_url'    => route('admin.owner.transaksi-karyawan.index', ['status' => 'completed']),
+        ],
+    ];
+
+    $ownerStokTabs = [
+        'all' => [
+            'label'       => 'Semua',
+            'items'       => $stok_kritis_helm,
+            'filter'      => 'kritis_habis',
+            'empty_title' => 'Semua stok aman',
+        ],
+        'habis' => [
+            'label'       => 'Habis',
+            'items'       => $stok_habis_helm,
+            'filter'      => 'habis',
+            'empty_title' => 'Tidak ada stok habis',
+        ],
+        'menipis' => [
+            'label'       => 'Menipis',
+            'items'       => $stok_menipis_helm,
+            'filter'      => 'menipis',
+            'empty_title' => 'Tidak ada stok menipis',
+        ],
+    ];
+
+    $statusBadgeMap = [
+        'pending'       => ['label' => 'Belum Bayar',    'class' => 'bg-amber-50 text-amber-700 border-amber-200/80'],
+        'unpaid_pickup' => ['label' => 'Bayar di Kasir', 'class' => 'bg-blue-50 text-blue-700 border-blue-200/80'],
+        'paid'          => ['label' => 'Sudah Dibayar',  'class' => 'bg-sky-50 text-sky-700 border-sky-200/80'],
+        'processing'    => ['label' => 'Disiapkan',      'class' => 'bg-sky-50 text-sky-700 border-sky-200/80'],
+        'ready'         => ['label' => 'Siap Diambil',   'class' => 'bg-emerald-50 text-emerald-700 border-emerald-200/80'],
+        'completed'     => ['label' => 'Selesai',        'class' => 'bg-slate-100 text-slate-700 border-slate-200'],
+        'cancelled'     => ['label' => 'Dibatalkan',     'class' => 'bg-rose-50 text-rose-700 border-rose-200/80'],
+    ];
+@endphp
+
 <script>
     (function() {
-        window.dashboardChartData = {
-            monthly: {
-                labels: {!! json_encode($chart_labels) !!},
-                omzet: {!! json_encode($chart_values) !!},
-                orders: {!! json_encode($chart_orders) !!},
-            },
-            daily: {
-                labels: {!! json_encode($daily_labels) !!},
-                omzet: {!! json_encode($daily_values) !!},
-                orders: {!! json_encode($daily_orders) !!},
-            }
-        };
+        let ownerChartInstance = null;
 
         window.dashboardHub = function() {
             return {
                 activeMetric: 'omzet',
-                activeTimeframe: 'monthly',
-                chartInstance: null,
-                chartData: window.dashboardChartData,
+                labels: {!! json_encode($owner_chart['labels'] ?? []) !!},
+                series: {
+                    omzet: {
+                        label: 'Penjualan',
+                        data: {!! json_encode($owner_chart['omzet'] ?? []) !!},
+                        bg: 'rgba(37, 99, 235, 0.85)',
+                        hover: '#1d4ed8',
+                    },
+                    orders: {
+                        label: 'Pesanan Selesai',
+                        data: {!! json_encode($owner_chart['orders'] ?? []) !!},
+                        bg: 'rgba(16, 185, 129, 0.85)',
+                        hover: '#059669',
+                    }
+                },
 
                 init() {
                     this.$nextTick(() => {
@@ -308,9 +555,9 @@
                 },
 
                 destroy() {
-                    if (this.chartInstance) {
-                        this.chartInstance.destroy();
-                        this.chartInstance = null;
+                    if (ownerChartInstance) {
+                        ownerChartInstance.destroy();
+                        ownerChartInstance = null;
                     }
                 },
 
@@ -319,48 +566,47 @@
                     if (!canvas || typeof Chart === 'undefined') return;
 
                     const existingChart = Chart.getChart(canvas);
-                    if (existingChart) {
-                        existingChart.destroy();
-                    }
+                    if (existingChart) existingChart.destroy();
 
                     const ctx = canvas.getContext('2d');
-                    const initialDataset = this.getCurrentDataset();
+                    const current = this.series[this.activeMetric];
 
-                    this.chartInstance = new Chart(ctx, {
+                    ownerChartInstance = new Chart(ctx, {
                         type: 'bar',
                         data: {
-                            labels: initialDataset.labels,
+                            labels: this.labels,
                             datasets: [{
-                                label: initialDataset.label,
-                                data: initialDataset.data,
-                                backgroundColor: initialDataset.bgColor,
-                                hoverBackgroundColor: initialDataset.hoverColor,
+                                label: current.label,
+                                data: current.data,
+                                backgroundColor: current.bg,
+                                hoverBackgroundColor: current.hover,
                                 borderRadius: 6,
-                                maxBarThickness: 32,
+                                maxBarThickness: 28,
                             }]
                         },
                         options: {
                             responsive: true,
                             maintainAspectRatio: false,
                             animation: {
-                                duration: 300,
+                                duration: 240,
                                 easing: 'easeOutQuart'
                             },
                             plugins: {
                                 legend: { display: false },
                                 tooltip: {
                                     backgroundColor: '#0f172a',
-                                    titleFont: { size: 12, weight: 'bold', family: "'Inter', sans-serif" },
-                                    bodyFont: { size: 12, family: "'Inter', sans-serif" },
-                                    padding: 10,
-                                    cornerRadius: 8,
+                                    titleFont: { size: 11, weight: 'bold', family: "'Plus Jakarta Sans', sans-serif" },
+                                    bodyFont: { size: 11, family: "'Plus Jakarta Sans', sans-serif" },
+                                    padding: 8,
+                                    cornerRadius: 6,
                                     callbacks: {
                                         label: (context) => {
-                                            const val = context.raw || 0;
+                                            const activeSeries = this.series[this.activeMetric];
+                                            const val = Number(context.raw || 0);
                                             if (this.activeMetric === 'omzet') {
-                                                return 'Omzet: Rp ' + Number(val).toLocaleString('id-ID');
+                                                return activeSeries.label + ': Rp ' + val.toLocaleString('id-ID');
                                             }
-                                            return 'Pesanan: ' + Number(val).toLocaleString('id-ID') + ' transaksi';
+                                            return activeSeries.label + ': ' + val.toLocaleString('id-ID') + ' transaksi';
                                         }
                                     }
                                 }
@@ -369,22 +615,22 @@
                                 x: {
                                     grid: { display: false },
                                     ticks: {
-                                        font: { size: 11, family: "'Inter', sans-serif" },
-                                        color: '#64748b'
+                                        font: { size: 10, family: "'Plus Jakarta Sans', sans-serif" },
+                                        color: '#64748b',
+                                        maxRotation: 0,
+                                        autoSkipPadding: 8,
                                     }
                                 },
                                 y: {
                                     beginAtZero: true,
-                                    grid: {
-                                        color: 'rgba(226, 232, 240, 0.7)'
-                                    },
+                                    grid: { color: '#f1f5f9' },
                                     ticks: {
-                                        font: { size: 11, family: "'Inter', sans-serif" },
+                                        font: { size: 10, family: "'Plus Jakarta Sans', sans-serif" },
                                         color: '#64748b',
                                         callback: (val) => {
                                             if (this.activeMetric === 'omzet') {
-                                                if (val >= 1000000) return (val / 1000000).toFixed(0) + ' jt';
-                                                if (val >= 1000) return (val / 1000).toFixed(0) + ' rb';
+                                                if (val >= 1000000) return (val / 1000000).toFixed(1).replace(/\.0$/, '') + ' jt';
+                                                if (val >= 1000) return Math.round(val / 1000) + ' rb';
                                                 return val;
                                             }
                                             return Number.isInteger(val) ? val : '';
@@ -396,47 +642,26 @@
                     });
                 },
 
-                getCurrentDataset() {
-                    const tf = this.chartData[this.activeTimeframe] || this.chartData.monthly;
-                    const isOmzet = this.activeMetric === 'omzet';
-
-                    return {
-                        labels: tf.labels,
-                        label: isOmzet ? 'Omzet' : 'Jumlah Pesanan',
-                        data: isOmzet ? tf.omzet : tf.orders,
-                        bgColor: isOmzet ? 'rgba(37, 99, 235, 0.85)' : 'rgba(16, 185, 129, 0.85)',
-                        hoverColor: isOmzet ? '#1d4ed8' : '#059669',
-                    };
-                },
-
-                updateChart() {
-                    if (!this.chartInstance) return;
-                    const current = this.getCurrentDataset();
-
-                    this.chartInstance.data.labels = current.labels;
-                    this.chartInstance.data.datasets[0].label = current.label;
-                    this.chartInstance.data.datasets[0].data = current.data;
-                    this.chartInstance.data.datasets[0].backgroundColor = current.bgColor;
-                    this.chartInstance.data.datasets[0].hoverBackgroundColor = current.hoverColor;
-                    this.chartInstance.update();
-                },
-
                 switchMetric(metric) {
-                    if (this.activeMetric === metric) return;
+                    const chart = ownerChartInstance || (typeof Chart !== 'undefined' ? Chart.getChart(document.getElementById('salesChart')) : null);
+                    if (this.activeMetric === metric || !chart) return;
                     this.activeMetric = metric;
-                    this.updateChart();
-                },
-
-                switchTimeframe(tf) {
-                    if (this.activeTimeframe === tf) return;
-                    this.activeTimeframe = tf;
-                    this.updateChart();
+                    const current = this.series[metric];
+                    const ds = chart.data.datasets[0];
+                    ds.label = current.label;
+                    ds.data = current.data;
+                    ds.backgroundColor = current.bg;
+                    ds.hoverBackgroundColor = current.hover;
+                    chart.update();
                 }
             };
         };
 
-        // Safety cleanup before Livewire navigates away to prevent memory leaks or canvas reuse errors
         document.addEventListener('livewire:navigating', function cleanupChart() {
+            if (ownerChartInstance) {
+                ownerChartInstance.destroy();
+                ownerChartInstance = null;
+            }
             const canvas = document.getElementById('salesChart');
             if (canvas && typeof Chart !== 'undefined') {
                 const c = Chart.getChart(canvas);
@@ -446,450 +671,477 @@
     })();
 </script>
 
-<div class="space-y-6" x-data="dashboardHub()">
+<div class="space-y-4 w-full" x-data="dashboardHub()">
 
-    {{-- 1. Merchant Header & Period Selector --}}
-    <div class="bg-white p-4 sm:p-5 rounded-2xl border border-slate-200/90 shadow-2xs space-y-4">
-        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-            <div>
-                <div class="flex items-center gap-2">
-                    <h1 class="text-base sm:text-lg font-bold text-slate-900 tracking-tight">
-                        Halo, {{ $user->nama_lengkap }}
-                    </h1>
-                    <span class="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-indigo-50 text-indigo-700 border border-indigo-200/80">
-                        Pemilik Toko
-                    </span>
+    {{-- 1. Ringkasan Toko (3 Kartu Kompak & Responsif) --}}
+    <section class="bg-white rounded-xl border border-slate-200/90 shadow-2xs overflow-hidden">
+        <div class="dash-grid-3">
+            {{-- Nilai Stok --}}
+            <a href="{{ route('admin.produk.index') }}"
+               class="px-4 py-3 sm:py-3.5 flex items-center justify-between gap-3 hover:bg-slate-50/70 transition-colors group">
+                <div class="min-w-0">
+                    <p class="text-xs font-medium text-slate-500">Nilai Stok</p>
+                    <p class="text-[11px] text-slate-400 md:hidden mt-0.5 tabular-nums">
+                        {{ number_format($total_produk, 0, ',', '.') }} produk &middot; {{ number_format($owner_total_stok_fisik, 0, ',', '.') }} pcs
+                    </p>
+                    <p class="hidden md:block text-lg font-bold text-slate-900 tabular-nums mt-0.5 truncate">
+                        {{ format_rupiah($owner_nilai_stok) }}
+                    </p>
+                    <p class="hidden md:block text-[11px] text-slate-400 mt-0.5 tabular-nums truncate">
+                        {{ number_format($total_produk, 0, ',', '.') }} produk &middot; {{ number_format($owner_total_stok_fisik, 0, ',', '.') }} pcs
+                    </p>
                 </div>
-                <p class="text-xs text-slate-500 mt-0.5">
-                    {{ now()->translatedFormat('l, d F Y') }}
-                </p>
-            </div>
+                <div class="flex items-center gap-2 shrink-0">
+                    <span class="md:hidden text-sm font-bold text-slate-900 tabular-nums">
+                        {{ format_rupiah($owner_nilai_stok) }}
+                    </span>
+                    <i class="fa-solid fa-chevron-right text-[10px] text-slate-300 group-hover:text-slate-500 transition-colors"></i>
+                </div>
+            </a>
 
-            {{-- Quick Navigation to Owner Monitoring Features --}}
-            <div class="flex items-center gap-2">
-                <a href="{{ route('admin.owner.transaksi-karyawan.index') }}" 
-                   wire:navigate
-                   class="h-9 px-3 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold inline-flex items-center gap-1.5 transition-colors">
-                    <i class="fa-solid fa-cash-register text-xs text-blue-600"></i>
-                    <span>Transaksi Gerai</span>
-                </a>
-                <a href="{{ route('admin.owner.barang-masuk.index') }}" 
-                   wire:navigate
-                   class="h-9 px-3 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold inline-flex items-center gap-1.5 transition-colors">
-                    <i class="fa-solid fa-dolly text-xs text-emerald-600"></i>
-                    <span>Barang Masuk</span>
-                </a>
-            </div>
+            {{-- Barang Masuk --}}
+            <a href="{{ route('admin.produk.index', ['tab' => 'barang-masuk', 'period' => 'this_month']) }}"
+               class="px-4 py-3 sm:py-3.5 flex items-center justify-between gap-3 hover:bg-slate-50/70 transition-colors group">
+                @php
+                    $bmMainText = $owner_restok_bulan_nilai > 0
+                        ? format_rupiah($owner_restok_bulan_nilai)
+                        : number_format($owner_restok_bulan_unit, 0, ',', '.') . ' pcs';
+                    $bmSubText = $owner_restok_bulan_unit > 0
+                        ? 'Bulan ini · ' . number_format($owner_restok_bulan_unit, 0, ',', '.') . ' pcs'
+                        : 'Bulan ini · kosong';
+                @endphp
+                <div class="min-w-0">
+                    <p class="text-xs font-medium text-slate-500">Barang Masuk</p>
+                    <p class="text-[11px] text-slate-400 md:hidden mt-0.5 tabular-nums">
+                        {{ $bmSubText }}
+                    </p>
+                    <p class="hidden md:block text-lg font-bold text-slate-900 tabular-nums mt-0.5 truncate">
+                        {{ $bmMainText }}
+                    </p>
+                    <p class="hidden md:block text-[11px] text-slate-400 mt-0.5 tabular-nums truncate">
+                        {{ $bmSubText }}
+                    </p>
+                </div>
+                <div class="flex items-center gap-2 shrink-0">
+                    <span class="md:hidden text-sm font-bold text-slate-900 tabular-nums">
+                        {{ $bmMainText }}
+                    </span>
+                    <i class="fa-solid fa-chevron-right text-[10px] text-slate-300 group-hover:text-slate-500 transition-colors"></i>
+                </div>
+            </a>
+
+            {{-- Pesanan Aktif --}}
+            <a href="{{ route('admin.owner.transaksi-karyawan.index', ['status' => 'aktif', 'period' => 'all']) }}"
+               class="px-4 py-3 sm:py-3.5 flex items-center justify-between gap-3 hover:bg-slate-50/70 transition-colors group">
+                <div class="min-w-0">
+                    <p class="text-xs font-medium text-slate-500">Pesanan Aktif</p>
+                    <p class="text-[11px] text-slate-400 md:hidden mt-0.5 tabular-nums">
+                        {{ $owner_pesanan_aktif_count > 0 ? format_rupiah($owner_pesanan_aktif_nilai) : 'Tidak ada' }}
+                    </p>
+                    <p class="hidden md:block text-lg font-bold text-slate-900 tabular-nums mt-0.5 truncate">
+                        {{ number_format($owner_pesanan_aktif_count, 0, ',', '.') }} pesanan
+                    </p>
+                    <p class="hidden md:block text-[11px] text-slate-400 mt-0.5 tabular-nums truncate">
+                        {{ $owner_pesanan_aktif_count > 0 ? format_rupiah($owner_pesanan_aktif_nilai) : 'Tidak ada' }}
+                    </p>
+                </div>
+                <div class="flex items-center gap-2 shrink-0">
+                    <span class="md:hidden text-sm font-bold text-slate-900 tabular-nums">
+                        {{ number_format($owner_pesanan_aktif_count, 0, ',', '.') }} pesanan
+                    </span>
+                    <i class="fa-solid fa-chevron-right text-[10px] text-slate-300 group-hover:text-slate-500 transition-colors"></i>
+                </div>
+            </a>
         </div>
+    </section>
 
-        {{-- Dynamic Period Filter Tabs for Owner (Mobile-Friendly Horizontal Scroll) --}}
-        <div class="pt-3 border-t border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
-            <div class="flex items-center gap-2 text-xs text-slate-500 w-full sm:w-auto overflow-hidden">
-                <span class="font-semibold text-slate-500 text-[11px] uppercase tracking-wider shrink-0">Filter Periode:</span>
-                <div class="flex items-center gap-1 overflow-x-auto p-1 bg-slate-100/90 rounded-xl border border-slate-200/60 w-full sm:w-auto">
-                    @php
-                        $periods = [
-                            'today'      => 'Hari Ini',
-                            'yesterday'  => 'Kemarin',
-                            '7days'      => '7 Hari',
-                            '30days'     => '30 Hari',
-                            'this_month' => 'Bulan Ini',
-                            'all'        => 'Semua Waktu',
-                        ];
-                    @endphp
-                    @foreach ($periods as $key => $label)
+    {{-- 2. Performa Penjualan & Grafik --}}
+    <section class="space-y-3">
+        <div class="flex items-center justify-between gap-2.5">
+            <div class="flex flex-wrap items-center gap-2 min-w-0">
+                <h2 class="text-sm font-bold text-slate-900">Penjualan</h2>
+
+                @if ($period_growth_pct !== null && $period_comp_label)
+                    <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-semibold tabular-nums {{ $period_growth_pct >= 0 ? 'bg-emerald-50 text-emerald-700' : 'bg-rose-50 text-rose-700' }}">
+                        <i class="fa-solid {{ $period_growth_pct >= 0 ? 'fa-arrow-trend-up' : 'fa-arrow-trend-down' }} text-[10px]"></i>
+                        <span>{{ $period_growth_pct >= 0 ? '+' : '' }}{{ number_format($period_growth_pct, 1, ',', '.') }}% vs {{ $period_comp_label }}</span>
+                    </span>
+                @endif
+            </div>
+
+            {{-- Mobile: Dropdown Periode Clean --}}
+            <div class="relative sm:hidden shrink-0"
+                 x-data="{ periodOpen: false }"
+                 @click.outside="periodOpen = false"
+                 @keydown.escape.window="periodOpen = false">
+                <button type="button"
+                        @click="periodOpen = !periodOpen"
+                        :aria-expanded="periodOpen"
+                        class="h-8 px-2.5 rounded-xl bg-white border border-slate-200/90 text-xs font-semibold text-slate-800 shadow-2xs inline-flex items-center gap-2 cursor-pointer">
+                    <i class="fa-regular fa-calendar text-slate-400 text-[11px]"></i>
+                    <span>{{ $ownerPeriods[$selected_period] ?? '30 Hari' }}</span>
+                    <i class="fa-solid fa-chevron-down text-[10px] text-slate-400 transition-transform duration-150"
+                       :class="{ 'rotate-180': periodOpen }"></i>
+                </button>
+
+                <div x-show="periodOpen"
+                     x-cloak
+                     x-transition:enter="transition ease-out duration-150"
+                     x-transition:enter-start="opacity-0 scale-95"
+                     x-transition:enter-end="opacity-100 scale-100"
+                     x-transition:leave="transition ease-in duration-100"
+                     x-transition:leave-start="opacity-100 scale-100"
+                     x-transition:leave-end="opacity-0 scale-95"
+                     class="absolute right-0 mt-1.5 w-40 bg-white rounded-xl border border-slate-200 shadow-lg p-1 z-40 space-y-0.5">
+                    @foreach ($ownerPeriods as $key => $label)
                         <a href="{{ route('admin.dashboard', ['period' => $key]) }}"
-                           wire:navigate
-                           class="px-2.5 py-1 rounded-lg text-xs whitespace-nowrap transition-all shrink-0 {{ $selected_period === $key ? 'bg-white text-slate-900 font-bold shadow-2xs' : 'text-slate-600 hover:text-slate-900 font-medium' }}">
-                            {{ $label }}
+                           @click="periodOpen = false"
+                           class="flex items-center justify-between px-2.5 py-2 rounded-lg text-xs transition-colors {{ $selected_period === $key ? 'bg-slate-100 text-slate-900 font-semibold' : 'text-slate-600 hover:bg-slate-50 font-medium' }}">
+                            <span>{{ $label }}</span>
+                            @if ($selected_period === $key)
+                                <i class="fa-solid fa-check text-[10px] text-slate-900"></i>
+                            @endif
                         </a>
                     @endforeach
                 </div>
             </div>
+
+            {{-- Desktop: Segmented Periode --}}
+            <div class="hidden sm:inline-flex items-center gap-1 p-1 bg-slate-200/60 rounded-xl shrink-0">
+                @foreach ($ownerPeriods as $key => $label)
+                    <a href="{{ route('admin.dashboard', ['period' => $key]) }}"
+                       class="px-2.5 py-1.5 rounded-lg text-xs whitespace-nowrap transition-all {{ $selected_period === $key ? 'bg-white text-slate-900 font-bold shadow-2xs' : 'text-slate-600 hover:text-slate-900 font-medium' }}">
+                        {{ $label }}
+                    </a>
+                @endforeach
+            </div>
         </div>
-    </div>
 
-    {{-- 2. Penting Hari Ini (Action Required) --}}
-    <div>
-        <div class="flex items-center justify-between mb-3">
-            <h2 class="text-xs font-bold uppercase tracking-wider text-slate-400">
-                Penting Hari Ini
-            </h2>
-        </div>
-
-        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
-            {{-- Antrean Siap Diambil di Toko --}}
-            <a href="{{ route('admin.owner.transaksi-karyawan.index', ['status' => 'ready']) }}" 
-               wire:navigate
-               class="p-4 rounded-2xl bg-white border border-slate-200/90 hover:border-emerald-400 hover:shadow-xs transition-all group flex flex-col justify-between">
-                <div>
-                    <div class="flex items-center justify-between">
-                        <span class="text-xs font-semibold text-slate-700">Siap Diambil di Toko</span>
-                        <span class="w-8 h-8 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center text-xs">
-                            <i class="fa-solid fa-box-open"></i>
-                        </span>
-                    </div>
-                    <div class="mt-2.5 flex items-baseline gap-2">
-                        <span class="text-2xl font-bold text-slate-900">{{ $pesanan_siap_ambil }}</span>
-                        <span class="text-xs text-slate-500 font-normal">pesanan antre</span>
-                    </div>
-                    <div class="mt-2 flex items-center gap-1.5 flex-wrap">
-                        <span class="px-2 py-0.5 rounded-md text-[10px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200/80">
-                            {{ $pickup_ready_count }} Lunas
-                        </span>
-                        <span class="px-2 py-0.5 rounded-md text-[10px] font-semibold bg-blue-50 text-blue-700 border border-blue-200/80">
-                            {{ $pickup_unpaid_count }} Bayar di Kasir
-                        </span>
-                    </div>
+        {{-- 4 KPI Keuangan Periode Terpilih --}}
+        <div class="bg-white rounded-xl border border-slate-200/90 shadow-2xs overflow-hidden">
+            <div class="dash-grid-4">
+                {{-- Penjualan --}}
+                <div class="p-3.5 sm:p-4 space-y-1">
+                    <p class="text-[11px] sm:text-xs font-medium text-slate-500 truncate">Penjualan</p>
+                    <p class="text-base sm:text-xl font-bold text-slate-900 tracking-tight tabular-nums truncate">
+                        {{ format_rupiah($period_omzet) }}
+                    </p>
+                    <p class="text-[11px] text-slate-400 tabular-nums truncate">
+                        {{ $period_completed_pesanan > 0 ? number_format($period_completed_pesanan, 0, ',', '.') . ' selesai · ' . number_format($period_unit_terjual, 0, ',', '.') . ' pcs' : 'Belum ada' }}
+                    </p>
                 </div>
-                <div class="mt-4 pt-3 border-t border-slate-100 flex items-center justify-between text-xs font-medium text-emerald-600">
-                    <span>Lihat Antrean</span>
-                    <i class="fa-solid fa-arrow-right text-[10px] group-hover:translate-x-1 transition-transform"></i>
-                </div>
-            </a>
 
-            {{-- Pesanan Masuk Hari Ini --}}
-            <a href="{{ route('admin.owner.transaksi-karyawan.index', ['period' => 'today']) }}" 
-               wire:navigate
-               class="p-4 rounded-2xl bg-white border border-slate-200/90 hover:border-blue-400 hover:shadow-xs transition-all group flex flex-col justify-between">
-                <div>
-                    <div class="flex items-center justify-between">
-                        <span class="text-xs font-semibold text-slate-700">Pesanan Masuk Hari Ini</span>
-                        <span class="w-8 h-8 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center text-xs">
-                            <i class="fa-solid fa-receipt"></i>
-                        </span>
-                    </div>
-                    <div class="mt-2.5 flex items-baseline gap-2">
-                        <span class="text-2xl font-bold text-slate-900">{{ $pesanan_hari_ini }}</span>
-                        <span class="text-xs text-slate-500 font-normal">transaksi baru</span>
-                    </div>
-                    <div class="mt-2 flex items-center gap-1.5">
-                        @if($pesanan_pending_count > 0)
-                            <span class="px-2 py-0.5 rounded-md text-[10px] font-semibold bg-amber-50 text-amber-700 border border-amber-200/80">
-                                {{ $pesanan_pending_count }} Menunggu Verifikasi
-                            </span>
+                {{-- Laba Kotor --}}
+                <div class="p-3.5 sm:p-4 space-y-1">
+                    <p class="text-[11px] sm:text-xs font-medium text-slate-500 truncate">Laba Kotor</p>
+                    <p class="text-base sm:text-xl font-bold tracking-tight tabular-nums truncate {{ $labaColor }}">
+                        {{ $labaPrefix }}{{ format_rupiah(abs($period_laba)) }}
+                    </p>
+                    <p class="text-[11px] text-slate-400 tabular-nums truncate">
+                        Margin {{ number_format($period_margin, 1, ',', '.') }}%
+                        @if ($period_unpriced_count > 0)
+                            <span class="text-amber-600 font-medium">&middot; {{ $period_unpriced_count }} tanpa modal</span>
+                        @endif
+                    </p>
+                </div>
+
+                {{-- Rata-rata --}}
+                <div class="p-3.5 sm:p-4 space-y-1">
+                    <p class="text-[11px] sm:text-xs font-medium text-slate-500 truncate">Rata-rata</p>
+                    <p class="text-base sm:text-xl font-bold text-slate-900 tracking-tight tabular-nums truncate">
+                        {{ format_rupiah($period_aov) }}
+                    </p>
+                    <p class="text-[11px] text-slate-400 truncate tabular-nums">
+                        {{ $period_completed_pesanan > 0 ? 'Per transaksi' : 'Belum ada' }}
+                    </p>
+                </div>
+
+                {{-- Pesanan Masuk --}}
+                <div class="p-3.5 sm:p-4 space-y-1">
+                    <p class="text-[11px] sm:text-xs font-medium text-slate-500 truncate">Pesanan Masuk</p>
+                    <p class="text-base sm:text-xl font-bold text-slate-900 tracking-tight tabular-nums">
+                        {{ number_format($period_total_pesanan, 0, ',', '.') }}
+                    </p>
+                    <p class="text-[11px] text-slate-400 truncate tabular-nums">
+                        @if ($period_aktif_pesanan > 0 || $period_cancelled_pesanan > 0)
+                            {{ number_format($period_aktif_pesanan, 0, ',', '.') }} aktif &middot; {{ number_format($period_cancelled_pesanan, 0, ',', '.') }} batal
+                        @elseif ($period_total_pesanan > 0)
+                            Semua selesai
                         @else
-                            <span class="px-2 py-0.5 rounded-md text-[10px] font-semibold bg-slate-50 text-slate-600 border border-slate-200">
-                                Semua Pembayaran Terverifikasi
-                            </span>
+                            Belum ada
                         @endif
-                    </div>
+                    </p>
                 </div>
-                <div class="mt-4 pt-3 border-t border-slate-100 flex items-center justify-between text-xs font-medium text-blue-600">
-                    <span>Lihat Transaksi</span>
-                    <i class="fa-solid fa-arrow-right text-[10px] group-hover:translate-x-1 transition-transform"></i>
-                </div>
-            </a>
-
-            {{-- Stok Kritis (< 5) --}}
-            <a href="{{ route('admin.owner.barang-masuk.index') }}" 
-               wire:navigate
-               class="p-4 rounded-2xl bg-white border border-slate-200/90 hover:border-amber-400 hover:shadow-xs transition-all group flex flex-col justify-between">
-                <div>
-                    <div class="flex items-center justify-between">
-                        <span class="text-xs font-semibold text-slate-700">Stok Kritis (&lt; 5)</span>
-                        <span class="w-8 h-8 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center text-xs">
-                            <i class="fa-solid fa-triangle-exclamation"></i>
-                        </span>
-                    </div>
-                    <div class="mt-2.5 flex items-baseline gap-2">
-                        <span class="text-2xl font-bold {{ $total_stok_kritis > 0 ? 'text-rose-600' : 'text-slate-900' }}">
-                            {{ $total_stok_kritis }}
-                        </span>
-                        <span class="text-xs text-slate-500 font-normal">varian kritis</span>
-                    </div>
-                    <div class="mt-2 flex items-center gap-1.5 flex-wrap">
-                        @if($varian_habis_count > 0)
-                            <span class="px-2 py-0.5 rounded-md text-[10px] font-bold bg-rose-50 text-rose-700 border border-rose-200/80">
-                                {{ $varian_habis_count }} Habis
-                            </span>
-                        @endif
-                        <span class="px-2 py-0.5 rounded-md text-[10px] font-semibold bg-amber-50 text-amber-700 border border-amber-200/80">
-                            {{ $varian_menipis_count }} Menipis
-                        </span>
-                    </div>
-                </div>
-                <div class="mt-4 pt-3 border-t border-slate-100 flex items-center justify-between text-xs font-medium text-amber-600">
-                    <span>Lihat Barang Masuk</span>
-                    <i class="fa-solid fa-arrow-right text-[10px] group-hover:translate-x-1 transition-transform"></i>
-                </div>
-            </a>
-        </div>
-    </div>
-
-    {{-- 3. Ringkasan Finansial Toko --}}
-    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
-        <div class="p-4 rounded-2xl bg-white border border-slate-200/90 shadow-2xs">
-            <div class="flex items-center justify-between">
-                <span class="text-xs font-medium text-slate-500">
-                    {{ $selected_period === 'today' ? 'Omzet Selesai Hari Ini' : 'Omzet Selesai' }}
-                </span>
-                <span class="text-[10px] font-semibold uppercase px-1.5 py-0.5 bg-blue-50 text-blue-600 rounded">
-                    {{ $selected_period === 'today' ? 'Hari Ini' : $selected_period }}
-                </span>
-            </div>
-            <p class="text-xl font-bold text-slate-900 mt-2 tracking-tight">
-                {{ format_rupiah($period_omzet) }}
-            </p>
-            <div class="mt-1 flex items-center justify-between text-[11px] text-slate-400">
-                <span>{{ $period_completed_pesanan }} transaksi selesai</span>
-                <span>Bulan ini: {{ format_rupiah($omzet_bulan) }}</span>
             </div>
         </div>
 
-        <div class="p-4 rounded-2xl bg-white border border-slate-200/90 shadow-2xs">
-            <div class="flex items-center justify-between">
-                <span class="text-xs font-medium text-slate-500">Total Transaksi</span>
-                <i class="fa-solid fa-receipt text-xs text-slate-400"></i>
-            </div>
-            <p class="text-xl font-bold text-slate-900 mt-2 tracking-tight">
-                {{ $period_total_pesanan }} <span class="text-xs font-normal text-slate-500">pesanan</span>
-            </p>
-            <div class="mt-1 text-[11px] text-slate-400">
-                <span>Total sepanjang waktu: {{ $total_pesanan }} transaksi</span>
-            </div>
-        </div>
-
-        <div class="p-4 rounded-2xl bg-white border border-slate-200/90 shadow-2xs">
-            <div class="flex items-center justify-between">
-                <span class="text-xs font-medium text-slate-500">Rata-rata Transaksi</span>
-                <i class="fa-solid fa-chart-line text-xs text-slate-400"></i>
-            </div>
-            <p class="text-xl font-bold text-slate-900 mt-2 tracking-tight">
-                {{ format_rupiah($period_aov) }}
-            </p>
-            <div class="mt-1 text-[11px] text-slate-400">
-                <span>Rata-rata belanja per transaksi</span>
-            </div>
-        </div>
-
-        <div class="p-4 rounded-2xl bg-white border border-slate-200/90 shadow-2xs">
-            <div class="flex items-center justify-between">
-                <span class="text-xs font-medium text-slate-500">Katalog Produk</span>
-                <i class="fa-solid fa-helmet-safety text-xs text-slate-400"></i>
-            </div>
-            <p class="text-xl font-bold text-slate-900 mt-2 tracking-tight">
-                {{ $total_produk }} <span class="text-xs font-normal text-slate-500">model</span>
-            </p>
-            <div class="mt-1 text-[11px] text-slate-400">
-                <span>{{ $total_varian }} varian aktif</span>
-            </div>
-        </div>
-    </div>
-
-    {{-- 4. Tren Penjualan Bulanan (Interactive Chart.js) --}}
-    <div class="bg-white rounded-2xl border border-slate-200/90 shadow-2xs p-4 sm:p-5 space-y-4">
-        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-            <div class="flex items-center gap-2">
-                <h3 class="text-xs sm:text-sm font-bold text-slate-900">Tren Penjualan Bulanan</h3>
-                <span class="text-[11px] font-semibold px-2 py-0.5 rounded bg-slate-100 text-slate-600" x-text="activeMetric === 'omzet' ? 'Omzet (Rp)' : 'Volume (Qty)'"></span>
-            </div>
-
-            <div class="flex items-center gap-2 flex-wrap">
-                <div class="inline-flex rounded-xl bg-slate-100 p-0.5 border border-slate-200/80 text-xs">
-                    <button type="button" 
-                            @click="switchMetric('omzet')" 
-                            :class="activeMetric === 'omzet' ? 'bg-white text-blue-600 font-semibold shadow-2xs' : 'text-slate-600 hover:text-slate-900'"
-                            class="px-2.5 py-1 rounded-lg transition-all cursor-pointer">
-                        Omzet (Rp)
-                    </button>
-                    <button type="button" 
-                            @click="switchMetric('orders')" 
-                            :class="activeMetric === 'orders' ? 'bg-white text-blue-600 font-semibold shadow-2xs' : 'text-slate-600 hover:text-slate-900'"
-                            class="px-2.5 py-1 rounded-lg transition-all cursor-pointer">
-                        Jumlah Pesanan
-                    </button>
+        {{-- Grafik Penjualan --}}
+        <div class="bg-white rounded-xl border border-slate-200/90 shadow-2xs p-4 sm:p-5 space-y-3">
+            <div class="flex items-center justify-between gap-2">
+                <div class="flex items-baseline gap-2 min-w-0">
+                    <h3 class="text-sm font-bold text-slate-900 truncate">Grafik Penjualan</h3>
+                    @if (!empty($owner_chart['subtitle']))
+                        <span class="text-[11px] text-slate-400 shrink-0">{{ $owner_chart['subtitle'] }}</span>
+                    @endif
                 </div>
 
-                <div class="inline-flex rounded-xl bg-slate-100 p-0.5 border border-slate-200/80 text-xs">
-                    <button type="button" 
-                            @click="switchTimeframe('monthly')" 
-                            :class="activeTimeframe === 'monthly' ? 'bg-white text-blue-600 font-semibold shadow-2xs' : 'text-slate-600 hover:text-slate-900'"
-                            class="px-2.5 py-1 rounded-lg transition-all cursor-pointer">
-                        Bulanan {{ date('Y') }}
-                    </button>
-                    <button type="button" 
-                            @click="switchTimeframe('daily')" 
-                            :class="activeTimeframe === 'daily' ? 'bg-white text-blue-600 font-semibold shadow-2xs' : 'text-slate-600 hover:text-slate-900'"
-                            class="px-2.5 py-1 rounded-lg transition-all cursor-pointer">
-                        14 Hari Terakhir
-                    </button>
+                <div class="flex items-center gap-2.5 shrink-0">
+                    @if ($hasChartActivity)
+                        <div class="inline-flex rounded-lg bg-slate-100 p-0.5 border border-slate-200/70 text-[11px]">
+                            <button type="button"
+                                    @click="switchMetric('omzet')"
+                                    :class="activeMetric === 'omzet' ? 'bg-white text-slate-900 font-semibold shadow-2xs' : 'text-slate-600 hover:text-slate-900'"
+                                    class="px-2 py-1 rounded-md transition-all cursor-pointer">
+                                Penjualan
+                            </button>
+                            <button type="button"
+                                    @click="switchMetric('orders')"
+                                    :class="activeMetric === 'orders' ? 'bg-white text-slate-900 font-semibold shadow-2xs' : 'text-slate-600 hover:text-slate-900'"
+                                    class="px-2 py-1 rounded-md transition-all cursor-pointer">
+                                Pesanan
+                            </button>
+                        </div>
+                    @endif
+
+                    <a href="{{ $period_report_url }}"
+                       class="text-xs font-semibold text-blue-600 hover:text-blue-700 inline-flex items-center gap-1 transition-colors shrink-0">
+                        <span>Laporan</span>
+                        <i class="fa-solid fa-chevron-right text-[10px]"></i>
+                    </a>
+                </div>
+            </div>
+
+            @if ($hasChartActivity)
+                <div class="h-56 sm:h-64 w-full">
+                    <canvas id="salesChart"></canvas>
+                </div>
+            @else
+                <div class="py-8 text-center text-xs text-slate-400">
+                    Belum ada penjualan pada periode ini
+                </div>
+            @endif
+        </div>
+    </section>
+
+    {{-- 3. Transaksi Terbaru & Stok Menipis --}}
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
+
+        {{-- Transaksi Terbaru --}}
+        <section class="lg:col-span-7 bg-white rounded-xl border border-slate-200/90 shadow-2xs overflow-hidden"
+                 x-data="{
+                     orderTab: 'all',
+                     moreUrls: {
+                         all: '{{ $ownerOrderTabs['all']['more_url'] }}',
+                         aktif: '{{ $ownerOrderTabs['aktif']['more_url'] }}',
+                         completed: '{{ $ownerOrderTabs['completed']['more_url'] }}'
+                     }
+                 }">
+            <div class="px-4 py-3 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                <div class="flex items-center justify-between gap-2">
+                    <h3 class="text-sm font-bold text-slate-900">Transaksi Terbaru</h3>
+                    <a :href="moreUrls[orderTab]"
+                       href="{{ route('admin.owner.transaksi-karyawan.index') }}"
+                       class="sm:hidden text-xs font-semibold text-blue-600 hover:text-blue-700 inline-flex items-center gap-1 transition-colors shrink-0">
+                        <span>Semua</span>
+                        <i class="fa-solid fa-chevron-right text-[10px]"></i>
+                    </a>
                 </div>
 
-                <a href="{{ route('admin.owner.laporan.penjualan') }}" 
-                   wire:navigate
-                   class="h-7 px-2.5 rounded-lg bg-slate-50 hover:bg-slate-100 border border-slate-200 text-slate-700 text-xs font-medium inline-flex items-center gap-1 transition-colors">
-                    <span>Laporan Detail</span>
-                    <i class="fa-solid fa-chevron-right text-[9px] text-slate-400"></i>
-                </a>
-            </div>
-        </div>
-
-        <div class="h-64 sm:h-72 w-full">
-            <canvas id="salesChart"></canvas>
-        </div>
-    </div>
-
-    {{-- 5. Dua Kolom: Pesanan Masuk Terbaru & Peringatan Stok Menipis --}}
-    <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
-        
-        <div class="lg:col-span-7 bg-white rounded-2xl border border-slate-200/90 shadow-2xs overflow-hidden" x-data="{ orderFilter: 'all' }">
-            <div class="p-4 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                <h3 class="text-xs sm:text-sm font-bold text-slate-900">Pesanan Masuk Terbaru</h3>
-
-                <div class="flex items-center gap-2">
-                    <div class="inline-flex rounded-lg bg-slate-100 p-0.5 text-[11px]">
-                        <button type="button" @click="orderFilter = 'all'" :class="orderFilter === 'all' ? 'bg-white text-slate-900 font-semibold shadow-2xs' : 'text-slate-600'" class="px-2 py-1 rounded transition-all">
-                            Semua
-                        </button>
-                        <button type="button" @click="orderFilter = 'pickup'" :class="orderFilter === 'pickup' ? 'bg-white text-blue-600 font-semibold shadow-2xs' : 'text-slate-600'" class="px-2 py-1 rounded transition-all">
-                            Antre Ambil
-                        </button>
-                        <button type="button" @click="orderFilter = 'completed'" :class="orderFilter === 'completed' ? 'bg-white text-emerald-600 font-semibold shadow-2xs' : 'text-slate-600'" class="px-2 py-1 rounded transition-all">
-                            Selesai
-                        </button>
+                <div class="flex items-center justify-between sm:justify-end gap-3">
+                    <div class="inline-flex rounded-lg bg-slate-100 p-0.5 text-xs w-full sm:w-auto">
+                        @foreach ($ownerOrderTabs as $tabKey => $tabCfg)
+                            <button type="button"
+                                    @click="orderTab = '{{ $tabKey }}'"
+                                    :class="orderTab === '{{ $tabKey }}' ? 'bg-white text-slate-900 font-semibold shadow-2xs' : 'text-slate-600 hover:text-slate-900'"
+                                    class="flex-1 sm:flex-none px-2.5 py-1 rounded-md transition-all cursor-pointer text-center">
+                                {{ $tabCfg['label'] }}
+                            </button>
+                        @endforeach
                     </div>
 
-                    <a href="{{ route('admin.owner.transaksi-karyawan.index') }}" wire:navigate class="text-xs font-medium text-blue-600 hover:text-blue-700 inline-flex items-center gap-1 transition-colors">
+                    <a :href="moreUrls[orderTab]"
+                       href="{{ route('admin.owner.transaksi-karyawan.index') }}"
+                       class="hidden sm:inline-flex text-xs font-semibold text-blue-600 hover:text-blue-700 items-center gap-1 transition-colors shrink-0">
                         <span>Semua</span>
                         <i class="fa-solid fa-chevron-right text-[10px]"></i>
                     </a>
                 </div>
             </div>
 
-            <div class="divide-y divide-slate-100">
-                @forelse ($pesanan_terbaru as $pesanan)
-                    @php
-                        $statusBadgeClass = match($pesanan->status) {
-                            'pending'       => 'bg-amber-50 text-amber-700 border-amber-200/80',
-                            'unpaid_pickup' => 'bg-blue-50 text-blue-700 border-blue-200/80',
-                            'ready'         => 'bg-emerald-50 text-emerald-700 border-emerald-200/80',
-                            'paid', 'processing' => 'bg-sky-50 text-sky-700 border-sky-200/80',
-                            'completed'     => 'bg-slate-100 text-slate-700 border-slate-200',
-                            'cancelled'     => 'bg-rose-50 text-rose-700 border-rose-200/80',
-                            default         => 'bg-slate-50 text-slate-600 border-slate-200',
-                        };
+            @foreach ($ownerOrderTabs as $tabKey => $tabCfg)
+                <div x-show="orderTab === '{{ $tabKey }}'" @if($tabKey !== 'all') x-cloak @endif>
+                    <div class="divide-y divide-slate-100">
+                        @forelse ($tabCfg['items'] as $pesanan)
+                            @php
+                                $badge = $statusBadgeMap[$pesanan->status] ?? [
+                                    'label' => $pesanan->status_label,
+                                    'class' => 'bg-slate-50 text-slate-600 border-slate-200',
+                                ];
+                                $firstDetail = $pesanan->details->first();
+                                $itemsSummary = $firstDetail ? ($firstDetail->helm->nama_helm ?? ($firstDetail->nama_helm ?? 'Helm')) : 'Produk';
+                                $extraCount = max(0, $pesanan->details->count() - 1);
+                                $isOverdue = in_array($pesanan->status, ['ready', 'unpaid_pickup'], true)
+                                    && $pesanan->batas_ambil
+                                    && $pesanan->batas_ambil->lt(today());
+                            @endphp
+                            <a href="{{ route('admin.owner.transaksi-karyawan.show', $pesanan->id_pesanan) }}"
+                               class="px-4 py-3 flex items-center justify-between gap-3 hover:bg-slate-50/70 transition-colors group">
+                                <div class="min-w-0 space-y-1 flex-1">
+                                    <div class="flex items-center gap-1.5 flex-wrap">
+                                        <span class="text-xs sm:text-sm font-semibold text-slate-900 group-hover:text-blue-600 transition-colors truncate">
+                                            {{ $pesanan->pelanggan->nama ?? ($pesanan->penerima ?? 'Pelanggan') }}
+                                        </span>
+                                        <span class="px-1.5 py-0.5 rounded text-[10px] font-semibold border {{ $badge['class'] }} shrink-0">
+                                            {{ $badge['label'] }}
+                                        </span>
+                                        @if ($isOverdue)
+                                            <span class="px-1.5 py-0.5 rounded text-[10px] font-semibold bg-amber-50 text-amber-700 border border-amber-200/80 shrink-0">
+                                                Lewat batas
+                                            </span>
+                                        @endif
+                                    </div>
 
-                        $statusBadgeLabel = match($pesanan->status) {
-                            'pending'       => 'Menunggu Bayar',
-                            'unpaid_pickup' => 'Siap Diambil (Bayar Kasir)',
-                            'ready'         => 'Siap Diambil (Lunas)',
-                            'paid'          => 'Sudah Dibayar',
-                            'processing'    => 'Sedang Disiapkan',
-                            'completed'     => 'Selesai',
-                            'cancelled'     => 'Dibatalkan',
-                            default         => $pesanan->status_label,
-                        };
-
-                        $isPickupStatus = in_array($pesanan->status, ['ready', 'unpaid_pickup', 'paid', 'processing']);
-                        $firstDetail = $pesanan->details->first();
-                        $itemsSummary = $firstDetail ? ($firstDetail->helm->nama_helm ?? 'Helm') : 'Item Helm';
-                        $extraCount = $pesanan->details->count() - 1;
-                    @endphp
-                    <div class="p-3.5 sm:p-4 flex items-center justify-between gap-3 hover:bg-slate-50/70 transition-colors"
-                         x-show="orderFilter === 'all' || (orderFilter === 'pickup' && {{ $isPickupStatus ? 'true' : 'false' }}) || (orderFilter === 'completed' && '{{ $pesanan->status }}' === 'completed')">
-                        
-                        <div class="min-w-0 space-y-1">
-                            <div class="flex items-center gap-2 flex-wrap">
-                                <a href="{{ route('admin.owner.transaksi-karyawan.show', $pesanan->id_pesanan) }}" wire:navigate class="font-mono font-bold text-xs text-blue-600 hover:underline">
-                                    #{{ $pesanan->no_pesanan }}
-                                </a>
-                                <span class="px-2 py-0.5 rounded-md text-[10px] font-semibold border {{ $statusBadgeClass }}">
-                                    {{ $statusBadgeLabel }}
-                                </span>
-                            </div>
-
-                            <p class="text-xs text-slate-800 font-medium truncate">
-                                {{ $pesanan->pelanggan->nama ?? ($pesanan->penerima ?? 'Pelanggan Umum') }}
-                                <span class="text-slate-400 font-normal">&bull; {{ $itemsSummary }}{{ $extraCount > 0 ? ' +' . $extraCount . ' item' : '' }}</span>
-                            </p>
-
-                            <p class="text-[11px] text-slate-400">
-                                {{ $pesanan->created_at->format('d M Y, H:i') }} WIB &bull; Kode: <span class="font-mono font-medium text-slate-600">{{ $pesanan->kode_pickup }}</span>
-                            </p>
-                        </div>
-
-                        <div class="text-right shrink-0 space-y-1">
-                            <span class="text-xs sm:text-sm font-bold text-slate-900 block tracking-tight">
-                                {{ format_rupiah($pesanan->grand_total) }}
-                            </span>
-                            <a href="{{ route('admin.owner.transaksi-karyawan.show', $pesanan->id_pesanan) }}" wire:navigate class="text-[11px] font-medium text-slate-400 hover:text-blue-600 transition-colors inline-flex items-center gap-1">
-                                <span>Audit</span>
-                                <i class="fa-solid fa-chevron-right text-[8px]"></i>
-                            </a>
-                        </div>
-                    </div>
-                @empty
-                    <div class="p-8 text-center text-xs text-slate-400">
-                        Belum ada pesanan masuk.
-                    </div>
-                @endforelse
-            </div>
-        </div>
-
-        <div class="lg:col-span-5 bg-white rounded-2xl border border-slate-200/90 shadow-2xs overflow-hidden">
-            <div class="p-4 border-b border-slate-100 flex items-center justify-between">
-                <h3 class="text-xs sm:text-sm font-bold text-slate-900">Peringatan Stok Menipis</h3>
-                <a href="{{ route('admin.owner.barang-masuk.index') }}" wire:navigate class="text-xs font-medium text-blue-600 hover:text-blue-700 inline-flex items-center gap-1 transition-colors">
-                    <span>Log Masuk</span>
-                    <i class="fa-solid fa-chevron-right text-[10px]"></i>
-                </a>
-            </div>
-
-            <div class="divide-y divide-slate-100">
-                @forelse ($stok_kritis_varian as $varian)
-                    @php
-                        $helm = $varian->helm;
-                        $isZero = $varian->stok === 0;
-                    @endphp
-                    <div class="p-3 sm:p-3.5 flex items-center gap-3 hover:bg-slate-50/70 transition-colors">
-                        <div class="w-10 h-10 rounded-xl bg-slate-50 border border-slate-200/80 overflow-hidden shrink-0">
-                            @if($helm && $helm->gambar_url)
-                                <img src="{{ $helm->gambar_url }}" alt="{{ $helm->nama_helm }}" class="w-full h-full object-cover">
-                            @else
-                                <div class="w-full h-full flex items-center justify-center text-slate-400">
-                                    <i class="fa-solid fa-helmet-safety text-xs"></i>
+                                    <p class="text-[11px] sm:text-xs text-slate-400 truncate tabular-nums">
+                                        {{ $itemsSummary }}{{ $extraCount > 0 ? ' +' . $extraCount : '' }}
+                                        &middot; {{ $pesanan->created_at ? $pesanan->created_at->translatedFormat('d M, H:i') : '-' }}
+                                        &middot; {{ $pesanan->metode_bayar_label }}
+                                    </p>
                                 </div>
-                            @endif
-                        </div>
 
-                        <div class="flex-1 min-w-0">
-                            <h4 class="text-xs font-semibold text-slate-900 truncate">
-                                {{ $helm->nama_helm ?? 'Helm' }}
-                            </h4>
-                            <p class="text-[11px] text-slate-500 mt-0.5 truncate">
-                                <span class="font-medium text-slate-700">{{ $varian->warna }}</span> &bull; Ukuran {{ $varian->ukuran }}
-                            </p>
-                        </div>
-
-                        <div class="text-right shrink-0 flex items-center gap-2">
-                            <span class="px-2 py-0.5 rounded-lg text-[10px] font-bold {{ $isZero ? 'bg-rose-100 text-rose-700 border border-rose-300' : 'bg-amber-50 text-amber-700 border border-amber-200/80' }}">
-                                {{ $isZero ? 'Habis (0)' : 'Sisa ' . $varian->stok }}
-                            </span>
-                            <a href="{{ route('admin.owner.barang-masuk.index', ['search' => $helm->nama_helm ?? '']) }}" 
-                               wire:navigate
-                               class="w-7 h-7 rounded-lg bg-slate-100 hover:bg-blue-600 hover:text-white text-slate-600 flex items-center justify-center text-xs transition-colors"
-                               title="Riwayat Masuk">
-                                <i class="fa-solid fa-dolly text-[10px]"></i>
+                                <div class="shrink-0 flex items-center gap-2">
+                                    <span class="text-xs sm:text-sm font-bold text-slate-900 tabular-nums whitespace-nowrap">
+                                        {{ format_rupiah($pesanan->grand_total) }}
+                                    </span>
+                                    <i class="fa-solid fa-chevron-right text-[10px] text-slate-300 group-hover:text-slate-500 transition-colors shrink-0"></i>
+                                </div>
                             </a>
-                        </div>
+                        @empty
+                            <div class="py-10 px-4 text-center text-xs text-slate-400">
+                                {{ $tabCfg['empty_title'] }}
+                            </div>
+                        @endforelse
                     </div>
-                @empty
-                    <div class="p-8 text-center text-xs text-slate-400 space-y-1">
-                        <i class="fa-solid fa-circle-check text-emerald-500 text-lg block mb-1"></i>
-                        <p class="font-medium text-slate-700">Semua Stok Aman</p>
-                        <p class="text-[11px]">Seluruh SKU varian memiliki stok &ge; 5 unit.</p>
+                </div>
+            @endforeach
+        </section>
+
+        {{-- Stok Menipis --}}
+        <section class="lg:col-span-5 bg-white rounded-xl border border-slate-200/90 shadow-2xs overflow-hidden"
+                 x-data="{
+                     stokTab: 'all',
+                     kelolaUrls: {
+                         all: '{{ route('admin.produk.index', ['stok_filter' => $ownerStokTabs['all']['filter']]) }}',
+                         habis: '{{ route('admin.produk.index', ['stok_filter' => $ownerStokTabs['habis']['filter']]) }}',
+                         menipis: '{{ route('admin.produk.index', ['stok_filter' => $ownerStokTabs['menipis']['filter']]) }}'
+                     }
+                 }">
+            <div class="px-4 py-3 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                <div class="flex items-center justify-between gap-2">
+                    <div class="flex items-center gap-2 min-w-0">
+                        <h3 class="text-sm font-bold text-slate-900 truncate">Stok Menipis</h3>
+                        @if ($total_stok_kritis > 0)
+                            <span class="px-2 py-0.5 rounded-md text-xs font-bold bg-rose-50 text-rose-600 tabular-nums shrink-0">
+                                {{ number_format($total_stok_kritis, 0, ',', '.') }}
+                            </span>
+                        @else
+                            <span class="px-2 py-0.5 rounded-md text-xs font-bold bg-emerald-50 text-emerald-700 shrink-0">
+                                Aman
+                            </span>
+                        @endif
                     </div>
-                @endforelse
+                    <a :href="kelolaUrls[stokTab]"
+                       href="{{ route('admin.produk.index', ['stok_filter' => 'kritis_habis']) }}"
+                       class="sm:hidden text-xs font-semibold text-blue-600 hover:text-blue-700 inline-flex items-center gap-1 shrink-0">
+                        <span>Kelola</span>
+                        <i class="fa-solid fa-chevron-right text-[10px]"></i>
+                    </a>
+                </div>
+
+                <div class="flex items-center justify-between sm:justify-end gap-2.5">
+                    <div class="inline-flex rounded-lg bg-slate-100 p-0.5 text-xs w-full sm:w-auto">
+                        @foreach ($ownerStokTabs as $sKey => $sCfg)
+                            <button type="button"
+                                    @click="stokTab = '{{ $sKey }}'"
+                                    :class="stokTab === '{{ $sKey }}' ? 'bg-white text-slate-900 font-semibold shadow-2xs' : 'text-slate-600 hover:text-slate-900'"
+                                    class="flex-1 sm:flex-none px-2 py-1 rounded-md transition-all cursor-pointer tabular-nums text-center">
+                                {{ $sCfg['label'] }}
+                            </button>
+                        @endforeach
+                    </div>
+
+                    <a :href="kelolaUrls[stokTab]"
+                       href="{{ route('admin.produk.index', ['stok_filter' => 'kritis_habis']) }}"
+                       class="hidden sm:inline-flex text-xs font-semibold text-blue-600 hover:text-blue-700 items-center gap-1 transition-colors shrink-0">
+                        <span>Kelola</span>
+                        <i class="fa-solid fa-chevron-right text-[10px]"></i>
+                    </a>
+                </div>
             </div>
 
-            <div class="p-3 bg-slate-50/70 border-t border-slate-100 flex items-center justify-between text-[11px] text-slate-500">
-                <span>Total {{ $varian_habis_count }} varian stok 0 &bull; {{ $varian_menipis_count }} menipis</span>
-                <a href="{{ route('admin.owner.barang-masuk.index') }}" wire:navigate class="font-semibold text-blue-600 hover:underline">
-                    Riwayat Barang Masuk &rarr;
+            @foreach ($ownerStokTabs as $sKey => $sCfg)
+                <div x-show="stokTab === '{{ $sKey }}'" @if($sKey !== 'all') x-cloak @endif>
+                    <div class="divide-y divide-slate-100">
+                        @forelse ($sCfg['items'] as $helm)
+                            @php
+                                $habisCount = (int) ($helm->varian_habis_count ?? 0);
+                                $menipisCount = (int) ($helm->varian_menipis_count ?? 0);
+                                $firstVarian = $helm->varians->first();
+                                $firstLabel = $firstVarian
+                                    ? ($firstVarian->warna . ' ' . $firstVarian->ukuran . ($firstVarian->stok > 0 ? ' (' . $firstVarian->stok . ')' : ''))
+                                    : '-';
+                                $otherVarians = max(0, $helm->varians->count() - 1);
+                            @endphp
+                            <a href="{{ route('admin.produk.edit', $helm->id_helm) }}"
+                               class="px-4 py-3 flex items-center gap-3 hover:bg-slate-50/70 transition-colors group">
+                                <div class="w-9 h-9 rounded-lg bg-slate-50 border border-slate-200/80 overflow-hidden shrink-0">
+                                    @if ($helm->gambar_url)
+                                        <img src="{{ $helm->gambar_url }}" alt="{{ $helm->nama_helm }}" class="w-full h-full object-cover">
+                                    @else
+                                        <div class="w-full h-full flex items-center justify-center text-slate-400">
+                                            <i class="fa-solid fa-helmet-safety text-xs"></i>
+                                        </div>
+                                    @endif
+                                </div>
+
+                                <div class="flex-1 min-w-0">
+                                    <p class="text-xs sm:text-sm font-semibold text-slate-900 group-hover:text-blue-600 transition-colors truncate">
+                                        {{ $helm->nama_helm }}
+                                    </p>
+                                    <p class="text-[11px] sm:text-xs text-slate-400 mt-0.5 truncate">
+                                        {{ $firstLabel }}{{ $otherVarians > 0 ? ' +' . $otherVarians . ' varian' : '' }}
+                                    </p>
+                                </div>
+
+                                <div class="shrink-0 tabular-nums">
+                                    @if ($sKey === 'habis' || ($sKey === 'all' && $habisCount > 0))
+                                        <span class="px-2 py-0.5 rounded-md text-[11px] font-bold bg-rose-50 text-rose-700 border border-rose-200 inline-block">
+                                            {{ $habisCount }} habis
+                                        </span>
+                                    @else
+                                        <span class="px-2 py-0.5 rounded-md text-[11px] font-bold bg-amber-50 text-amber-800 border border-amber-200 inline-block">
+                                            {{ $menipisCount }} menipis
+                                        </span>
+                                    @endif
+                                </div>
+                            </a>
+                        @empty
+                            <div class="py-10 px-4 text-center text-xs text-slate-400">
+                                {{ $sCfg['empty_title'] }}
+                            </div>
+                        @endforelse
+                    </div>
+                </div>
+            @endforeach
+
+            <div class="px-4 py-2.5 bg-slate-50/70 border-t border-slate-100 flex items-center justify-between text-xs text-slate-500">
+                <span class="tabular-nums">{{ number_format($varian_habis_count, 0, ',', '.') }} habis &middot; {{ number_format($varian_menipis_count, 0, ',', '.') }} menipis</span>
+                <a href="{{ route('admin.produk.index', ['tab' => 'barang-masuk']) }}"
+                   class="font-semibold text-blue-600 hover:text-blue-700 inline-flex items-center gap-1 shrink-0">
+                    <span>Barang Masuk</span>
+                    <i class="fa-solid fa-arrow-right text-[10px]"></i>
                 </a>
             </div>
-        </div>
+        </section>
 
     </div>
 

@@ -17,13 +17,16 @@ class KategoriController extends Controller
 
     public function store(Request $request)
     {
-        $request->validate([
+        $validated = $request->validate([
             'nama_kategori' => 'required|string|max:100',
             'deskripsi'     => 'nullable|string|max:255',
             'icon'          => 'nullable|string|max:50',
+        ], [
+            'nama_kategori.required' => 'Nama kategori wajib diisi.',
         ]);
 
-        $exists = Kategori::whereRaw('LOWER(nama_kategori) = ?', [strtolower(trim($request->nama_kategori))])->exists();
+        $namaKategori = trim($validated['nama_kategori']);
+        $exists = Kategori::whereRaw('LOWER(nama_kategori) = ?', [strtolower($namaKategori)])->exists();
 
         if ($exists) {
             return redirect()->route('admin.atribut.index', ['tab' => 'kategori'])
@@ -31,9 +34,9 @@ class KategoriController extends Controller
         }
 
         $kategori = Kategori::create([
-            'nama_kategori' => trim($request->nama_kategori),
-            'deskripsi'     => $request->deskripsi,
-            'icon'          => $request->icon ?: 'fa-solid fa-helmet-safety',
+            'nama_kategori' => $namaKategori,
+            'deskripsi'     => isset($validated['deskripsi']) && trim($validated['deskripsi']) !== '' ? trim($validated['deskripsi']) : null,
+            'icon'          => $validated['icon'] ?: 'fa-solid fa-helmet-safety',
         ]);
 
         $user = Auth::guard('web')->user();
@@ -45,15 +48,18 @@ class KategoriController extends Controller
 
     public function update(Request $request, $id)
     {
-        $request->validate([
+        $validated = $request->validate([
             'nama_kategori' => 'required|string|max:100',
             'deskripsi'     => 'nullable|string|max:255',
             'icon'          => 'nullable|string|max:50',
+        ], [
+            'nama_kategori.required' => 'Nama kategori wajib diisi.',
         ]);
 
         $kategori = Kategori::findOrFail($id);
+        $namaKategori = trim($validated['nama_kategori']);
 
-        $exists = Kategori::whereRaw('LOWER(nama_kategori) = ?', [strtolower(trim($request->nama_kategori))])
+        $exists = Kategori::whereRaw('LOWER(nama_kategori) = ?', [strtolower($namaKategori)])
             ->where('id_kategori', '!=', $id)
             ->exists();
 
@@ -64,16 +70,16 @@ class KategoriController extends Controller
 
         $oldName = $kategori->nama_kategori;
         $kategori->update([
-            'nama_kategori' => trim($request->nama_kategori),
-            'deskripsi'     => $request->deskripsi,
-            'icon'          => $request->icon ?: 'fa-solid fa-helmet-safety',
+            'nama_kategori' => $namaKategori,
+            'deskripsi'     => isset($validated['deskripsi']) && trim($validated['deskripsi']) !== '' ? trim($validated['deskripsi']) : null,
+            'icon'          => $validated['icon'] ?: 'fa-solid fa-helmet-safety',
         ]);
 
         $user = Auth::guard('web')->user();
         ActivityLog::log('update_kategori', "Mengubah kategori: {$oldName} -> {$kategori->nama_kategori}", 'user', $user->id_user, $user->username);
 
         return redirect()->route('admin.atribut.index', ['tab' => 'kategori'])
-            ->with('success', "Kategori {$kategori->nama_kategori} berhasil diperbarui.");
+            ->with('success', "Kategori {$kategori->nama_kategori} berhasil disimpan.");
     }
 
     public function destroy($id)

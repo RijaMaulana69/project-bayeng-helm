@@ -17,7 +17,7 @@
         $customerName  = $pesanan->pelanggan->nama ?? ($pesanan->penerima ?? 'Pelanggan Umum');
         $customerPhone = $pesanan->pelanggan->telepon ?? ($pesanan->pelanggan->no_hp ?? ($pesanan->telepon ?? null));
         $isCompleted   = $pesanan->status === 'completed';
-        $isUnpaid      = $pesanan->status === 'unpaid_pickup';
+        $isUnpaid      = ! $isCompleted && ($pesanan->status === 'unpaid_pickup' || $pesanan->metode_bayar === 'tunai');
         $isReady       = $pesanan->status === 'ready';
     @endphp
 

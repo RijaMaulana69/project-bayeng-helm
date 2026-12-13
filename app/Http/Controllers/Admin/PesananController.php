@@ -7,6 +7,7 @@ use App\Models\ActivityLog;
 use App\Models\Pesanan;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 
 class PesananController extends Controller
 {
@@ -74,8 +75,8 @@ class PesananController extends Controller
                 COALESCE(SUM(grand_total), 0) as total_omzet,
                 COALESCE(SUM(CASE WHEN metode_bayar = 'tunai' THEN grand_total ELSE 0 END), 0) as tunai_omzet,
                 COUNT(CASE WHEN metode_bayar = 'tunai' THEN 1 ELSE NULL END) as tunai_count,
-                COALESCE(SUM(CASE WHEN metode_bayar IN ('transfer', 'qris') THEN grand_total ELSE 0 END), 0) as online_omzet,
-                COUNT(CASE WHEN metode_bayar IN ('transfer', 'qris') THEN 1 ELSE NULL END) as online_count
+                COALESCE(SUM(CASE WHEN COALESCE(metode_bayar, '') != 'tunai' THEN grand_total ELSE 0 END), 0) as online_omzet,
+                COUNT(CASE WHEN COALESCE(metode_bayar, '') != 'tunai' THEN 1 ELSE NULL END) as online_count
             ")->first();
 
         $monthStats = Pesanan::where('status', 'completed')
@@ -86,8 +87,8 @@ class PesananController extends Controller
                 COALESCE(SUM(grand_total), 0) as total_omzet,
                 COALESCE(SUM(CASE WHEN metode_bayar = 'tunai' THEN grand_total ELSE 0 END), 0) as tunai_omzet,
                 COUNT(CASE WHEN metode_bayar = 'tunai' THEN 1 ELSE NULL END) as tunai_count,
-                COALESCE(SUM(CASE WHEN metode_bayar IN ('transfer', 'qris') THEN grand_total ELSE 0 END), 0) as online_omzet,
-                COUNT(CASE WHEN metode_bayar IN ('transfer', 'qris') THEN 1 ELSE NULL END) as online_count
+                COALESCE(SUM(CASE WHEN COALESCE(metode_bayar, '') != 'tunai' THEN grand_total ELSE 0 END), 0) as online_omzet,
+                COUNT(CASE WHEN COALESCE(metode_bayar, '') != 'tunai' THEN 1 ELSE NULL END) as online_count
             ")->first();
 
         $rekapPendapatan = [
@@ -145,7 +146,6 @@ class PesananController extends Controller
             'status' => 'required|in:paid,processing,ready,cancelled',
         ]);
 
-        $statusLama = $pesanan->status;
         $statusBaru = $request->status;
 
         // Validasi alur status meja persiapan
@@ -157,37 +157,48 @@ class PesananController extends Controller
             'ready' => ['cancelled'], // Selesai wajib divalidasi lewat Kasir Pickup!
         ];
 
-        if ($statusLama === 'ready' && $statusBaru === 'completed') {
-            return back()->with('error', 'Penyerahan barang dan penyelesaian pesanan wajib dilakukan melalui menu Kasir Pickup.');
-        }
+        $user = Auth::guard('web')->user();
 
-        if (!isset($allowed[$statusLama]) || !in_array($statusBaru, $allowed[$statusLama])) {
-            return back()->with('error', "Tidak bisa mengubah status dari '{$statusLama}' ke '{$statusBaru}'.");
-        }
+        $result = DB::transaction(function () use ($pesanan, $statusBaru, $allowed, $request, $user) {
+            $locked = Pesanan::with('details')->where('id_pesanan', $pesanan->id_pesanan)->lockForUpdate()->firstOrFail();
+            $statusLama = $locked->status;
 
-        // Jika dibatalkan, kembalikan stok
-        if ($statusBaru === 'cancelled') {
-            foreach ($pesanan->details as $detail) {
-                if ($detail->id_varian) {
-                    \App\Models\VarianHelm::where('id_varian', $detail->id_varian)->increment('stok', $detail->qty);
-                }
-                if ($detail->id_helm) {
-                    \App\Models\Helm::where('id_helm', $detail->id_helm)->increment('stok', $detail->qty);
+            if (!isset($allowed[$statusLama]) || !in_array($statusBaru, $allowed[$statusLama])) {
+                return ['ok' => false, 'message' => "Tidak bisa mengubah status dari '{$statusLama}' ke '{$statusBaru}'."];
+            }
+
+            // Jika dibatalkan, kembalikan stok varian lalu sinkronkan stok helm induk
+            if ($statusBaru === 'cancelled') {
+                foreach ($locked->details as $detail) {
+                    if ($detail->id_varian) {
+                        \App\Models\VarianHelm::where('id_varian', $detail->id_varian)->increment('stok', $detail->qty);
+                        if ($detail->id_helm) {
+                            $totalStokHelm = (int) \App\Models\VarianHelm::where('id_helm', $detail->id_helm)->sum('stok');
+                            \App\Models\Helm::where('id_helm', $detail->id_helm)->update(['stok' => max(0, $totalStokHelm)]);
+                        }
+                    } elseif ($detail->id_helm) {
+                        \App\Models\Helm::where('id_helm', $detail->id_helm)->increment('stok', $detail->qty);
+                    }
                 }
             }
+
+            $locked->update(['status' => $statusBaru]);
+
+            $locked->logs()->create([
+                'status_dari' => $statusLama,
+                'status_ke' => $statusBaru,
+                'catatan' => $request->catatan ?? "Status diubah oleh {$user->nama_lengkap}.",
+                'diubah_oleh' => $user->username,
+            ]);
+
+            ActivityLog::log('update_status_pesanan', "Status pesanan {$locked->no_pesanan} diubah: {$statusLama} → {$statusBaru}", 'user', $user->id_user, $user->username);
+
+            return ['ok' => true];
+        });
+
+        if (!$result['ok']) {
+            return back()->with('error', $result['message']);
         }
-
-        $pesanan->update(['status' => $statusBaru]);
-
-        $user = Auth::guard('web')->user();
-        $pesanan->logs()->create([
-            'status_dari' => $statusLama,
-            'status_ke' => $statusBaru,
-            'catatan' => $request->catatan ?? "Status diubah oleh {$user->nama_lengkap}.",
-            'diubah_oleh' => $user->username,
-        ]);
-
-        ActivityLog::log('update_status_pesanan', "Status pesanan {$pesanan->no_pesanan} diubah: {$statusLama} → {$statusBaru}", 'user', $user->id_user, $user->username);
 
         $statusLabelBaru = match($statusBaru) {
             'paid' => 'Sudah Dibayar',

@@ -2,14 +2,14 @@
 <html lang="id" class="h-full bg-[#f8fafc]">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="csrf-token" content="{{ csrf_token() }}">
     <title>@yield('title') | Bayeng Admin</title>
 
-    {{-- Fonts --}}
+    {{-- Fonts: Plus Jakarta Sans (UI) & JetBrains Mono (Kode Pickup/Order) --}}
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
     
     {{-- Icons --}}
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
@@ -20,36 +20,40 @@
     {{-- Chart.js for Dashboard & Laporan --}}
     <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js" data-navigate-once></script>
 
-    {{-- CSS & JS via Vite + Tailwind CDN Fallback --}}
-    @vite(['resources/css/app.css', 'resources/js/app.js'])
-    <script src="https://cdn.tailwindcss.com"></script>
-    <script>
-        tailwind.config = {
-            theme: {
-                extend: {
-                    fontFamily: {
-                        sans: ['Inter', 'Plus Jakarta Sans', 'system-ui', 'sans-serif'],
-                    },
-                    colors: {
-                        bayeng: {
-                            50: '#eff6ff',
-                            100: '#dbeafe',
-                            200: '#bfdbfe',
-                            500: '#3b82f6',
-                            600: '#2563eb',
-                            700: '#1d4ed8',
-                            800: '#1e40af',
-                            900: '#1e3a8a',
+    {{-- CSS & JS via Vite (Tailwind v4 tunggal; CDN hanya sebagai fallback jika build/dev server belum tersedia) --}}
+    @if (file_exists(public_path('build/manifest.json')) || file_exists(public_path('hot')))
+        @vite(['resources/css/app.css', 'resources/js/app.js'])
+    @else
+        <script src="https://cdn.tailwindcss.com" data-navigate-once></script>
+        <script data-navigate-once>
+            tailwind.config = {
+                theme: {
+                    extend: {
+                        fontFamily: {
+                            sans: ['Plus Jakarta Sans', 'system-ui', 'sans-serif'],
+                            mono: ['JetBrains Mono', 'ui-monospace', 'monospace'],
+                        },
+                        colors: {
+                            bayeng: {
+                                50: '#eff6ff',
+                                100: '#dbeafe',
+                                200: '#bfdbfe',
+                                500: '#3b82f6',
+                                600: '#2563eb',
+                                700: '#1d4ed8',
+                                800: '#1e40af',
+                                900: '#1e3a8a',
+                            }
                         }
                     }
                 }
             }
-        }
-    </script>
+        </script>
+    @endif
     
     <style>
         body { 
-            font-family: 'Inter', sans-serif; 
+            font-family: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif; 
             background-color: #f8fafc; 
             -webkit-font-smoothing: antialiased;
         }
@@ -69,6 +73,127 @@
         }
         .sidebar-active i {
             color: #0f172a;
+        }
+
+        /* Hide horizontal scrollbar on compact filter pills */
+        .hide-scrollbar::-webkit-scrollbar {
+            display: none;
+        }
+        .hide-scrollbar {
+            -ms-overflow-style: none;
+            scrollbar-width: none;
+        }
+
+        /* Clean hairline-divided dashboard grids (mobile & desktop) */
+        .dash-grid-3 {
+            display: grid;
+            grid-template-columns: minmax(0, 1fr);
+        }
+        .dash-grid-3 > * + * {
+            border-top: 1px solid #f1f5f9;
+        }
+        @media (min-width: 768px) {
+            .dash-grid-3 {
+                grid-template-columns: repeat(3, minmax(0, 1fr));
+            }
+            .dash-grid-3 > * + * {
+                border-top: none;
+                border-left: 1px solid #f1f5f9;
+            }
+        }
+
+        .dash-grid-4 {
+            display: grid;
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+        }
+        .dash-grid-4 > * {
+            border-top: 1px solid #f1f5f9;
+        }
+        .dash-grid-4 > *:nth-child(-n+2) {
+            border-top: none;
+        }
+        .dash-grid-4 > *:nth-child(even) {
+            border-left: 1px solid #f1f5f9;
+        }
+        @media (min-width: 1024px) {
+            .dash-grid-4 {
+                grid-template-columns: repeat(4, minmax(0, 1fr));
+            }
+            .dash-grid-4 > * {
+                border-top: none;
+                border-left: 1px solid #f1f5f9;
+            }
+            .dash-grid-4 > *:first-child {
+                border-left: none;
+            }
+        }
+
+        /* Chronological status timeline aligned across Pelanggan & Admin */
+        .bh-log-row {
+            display: flex;
+            align-items: stretch;
+            gap: 0.75rem;
+        }
+        .bh-log-time {
+            width: 4.5rem;
+            text-align: right;
+            flex-shrink: 0;
+            padding-top: 0.05rem;
+        }
+        .bh-log-rail {
+            position: relative;
+            width: 0.875rem;
+            display: flex;
+            justify-content: center;
+            flex-shrink: 0;
+        }
+        .bh-log-rail::after {
+            content: '';
+            position: absolute;
+            top: 0.85rem;
+            bottom: -0.35rem;
+            left: 50%;
+            width: 1.5px;
+            transform: translateX(-50%);
+            background-color: #e2e8f0;
+        }
+        .bh-log-row:last-child .bh-log-rail::after {
+            display: none;
+        }
+        .bh-log-dot {
+            width: 0.5rem;
+            height: 0.5rem;
+            border-radius: 9999px;
+            margin-top: 0.3rem;
+            position: relative;
+            z-index: 2;
+            background-color: #cbd5e1;
+        }
+        .bh-log-dot-active {
+            width: 0.5625rem;
+            height: 0.5625rem;
+            background-color: #2563eb;
+            box-shadow: 0 0 0 3px #eff6ff;
+        }
+        .bh-log-dot-done {
+            width: 0.5625rem;
+            height: 0.5625rem;
+            background-color: #10b981;
+            box-shadow: 0 0 0 3px #ecfdf5;
+        }
+        .bh-log-dot-cancel {
+            width: 0.5625rem;
+            height: 0.5625rem;
+            background-color: #e11d48;
+            box-shadow: 0 0 0 3px #fff1f2;
+        }
+        .bh-log-content {
+            flex: 1;
+            min-width: 0;
+            padding-bottom: 1rem;
+        }
+        .bh-log-row:last-child .bh-log-content {
+            padding-bottom: 0;
         }
     </style>
 
@@ -94,7 +219,7 @@
             
             {{-- Brand Section --}}
             <div class="h-14 px-4 flex items-center justify-between border-b border-slate-100">
-                <a href="{{ route('admin.dashboard') }}" wire:navigate class="flex items-center gap-2.5">
+                <a href="{{ route('admin.dashboard') }}" class="flex items-center gap-2.5">
                     <div class="w-8 h-8 rounded-lg bg-slate-900 flex items-center justify-center text-white shadow-2xs">
                         <i class="fa-solid fa-helmet-safety text-xs"></i>
                     </div>
@@ -111,26 +236,24 @@
                 @if(!$isOwner)
                 <div class="space-y-1">
                     <p class="px-3 text-[10px] font-bold tracking-wider text-slate-400 uppercase">
-                        Menu Utama
+                        Meja Kasir
                     </p>
 
-                    {{-- Dashboard Kasir --}}
+                    {{-- Beranda --}}
                     <a href="{{ route('admin.dashboard') }}" 
-                       wire:navigate
                        class="flex items-center justify-between px-3 py-2 text-xs rounded-xl transition-colors group {{ request()->routeIs('admin.dashboard') ? 'sidebar-active' : 'text-slate-600 hover:bg-slate-50' }}">
                         <div class="flex items-center gap-2.5">
                             <i class="w-4 text-center fa-solid fa-chart-pie text-slate-400 group-hover:text-slate-600"></i>
-                            <span>Dashboard Kasir</span>
+                            <span>Beranda</span>
                         </div>
                     </a>
 
-                    {{-- Transaksi Kasir --}}
+                    {{-- Pesanan --}}
                     <a href="{{ route('admin.pesanan.index') }}" 
-                       wire:navigate
                        class="flex items-center justify-between px-3 py-2 text-xs rounded-xl transition-colors group {{ request()->routeIs('admin.pesanan*') || request()->routeIs('admin.pickup*') ? 'sidebar-active' : 'text-slate-600 hover:bg-slate-50' }}">
                         <div class="flex items-center gap-2.5">
                             <i class="w-4 text-center fa-solid fa-receipt text-slate-400 group-hover:text-slate-600"></i>
-                            <span>Transaksi Kasir</span>
+                            <span>Pesanan</span>
                         </div>
                         @if(($nav_transaksi_count ?? 0) > 0)
                             <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-700">
@@ -139,23 +262,21 @@
                         @endif
                     </a>
 
-                    {{-- Riwayat Kasir --}}
+                    {{-- Riwayat --}}
                     <a href="{{ route('admin.karyawan.riwayat') }}" 
-                       wire:navigate
                        class="flex items-center justify-between px-3 py-2 text-xs rounded-xl transition-colors group {{ request()->routeIs('admin.karyawan.riwayat*') ? 'sidebar-active' : 'text-slate-600 hover:bg-slate-50' }}">
                         <div class="flex items-center gap-2.5">
                             <i class="w-4 text-center fa-solid fa-clock-rotate-left text-slate-400 group-hover:text-slate-600"></i>
-                            <span>Riwayat Kasir</span>
+                            <span>Riwayat</span>
                         </div>
                     </a>
 
-                    {{-- Katalog & Cek Stok --}}
-                    <a href="{{ route('admin.produk.index') }}" 
-                       wire:navigate
-                       class="flex items-center justify-between px-3 py-2 text-xs rounded-xl transition-colors group {{ request()->routeIs('admin.produk*') || request()->routeIs('admin.stok*') ? 'sidebar-active' : 'text-slate-600 hover:bg-slate-50' }}">
+                    {{-- Stok Barang --}}
+                    <a href="{{ route('admin.stok.index') }}" 
+                       class="flex items-center justify-between px-3 py-2 text-xs rounded-xl transition-colors group {{ request()->routeIs('admin.stok*') ? 'sidebar-active' : 'text-slate-600 hover:bg-slate-50' }}">
                         <div class="flex items-center gap-2.5">
                             <i class="w-4 text-center fa-solid fa-boxes-stacked text-slate-400 group-hover:text-slate-600"></i>
-                            <span>Katalog &amp; Cek Stok</span>
+                            <span>Stok Barang</span>
                         </div>
                         @if(($nav_critical_stock_count ?? 0) > 0)
                             <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-rose-100 text-rose-700" title="{{ $nav_critical_stock_count }} varian menipis/habis">
@@ -164,13 +285,12 @@
                         @endif
                     </a>
 
-                    {{-- Chat Pelanggan --}}
+                    {{-- Chat Pembeli --}}
                     <a href="{{ route('admin.chat.index') }}" 
-                       wire:navigate
                        class="flex items-center justify-between px-3 py-2 text-xs rounded-xl transition-colors group {{ request()->routeIs('admin.chat*') ? 'sidebar-active' : 'text-slate-600 hover:bg-slate-50' }}">
                         <div class="flex items-center gap-2.5">
                             <i class="w-4 text-center fa-solid fa-comments text-slate-400 group-hover:text-slate-600"></i>
-                            <span>Chat Pelanggan</span>
+                            <span>Chat Pembeli</span>
                         </div>
                         @if(($nav_chat_unread_count ?? 0) > 0)
                             <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-rose-500 text-white animate-pulse">
@@ -183,102 +303,92 @@
 
                 {{-- Group 2: Pemilik Toko (Owner) --}}
                 @if($isOwner)
-                {{-- Section A: Menu Utama --}}
+                {{-- Bagian 1: Utama --}}
                 <div class="space-y-1">
                     <p class="px-3 text-[10px] font-bold tracking-wider text-slate-400 uppercase">
-                        Menu Utama
+                        Utama
                     </p>
 
-                    {{-- Dashboard Bisnis --}}
+                    {{-- Beranda --}}
                     <a href="{{ route('admin.dashboard') }}" 
-                       wire:navigate
                        class="flex items-center justify-between px-3 py-2 text-xs rounded-xl transition-colors group {{ request()->routeIs('admin.dashboard') ? 'sidebar-active' : 'text-slate-600 hover:bg-slate-50' }}">
                         <div class="flex items-center gap-2.5">
                             <i class="w-4 text-center fa-solid fa-chart-pie text-slate-400 group-hover:text-slate-600"></i>
-                            <span>Dashboard Bisnis</span>
+                            <span>Beranda</span>
                         </div>
                     </a>
 
-                    {{-- Transaksi Gerai --}}
+                    {{-- Transaksi --}}
                     <a href="{{ route('admin.owner.transaksi-karyawan.index') }}" 
-                       wire:navigate
                        class="flex items-center justify-between px-3 py-2 text-xs rounded-xl transition-colors group {{ request()->routeIs('admin.owner.transaksi-karyawan*') ? 'sidebar-active' : 'text-slate-600 hover:bg-slate-50' }}">
                         <div class="flex items-center gap-2.5">
                             <i class="w-4 text-center fa-solid fa-cash-register text-slate-400 group-hover:text-slate-600"></i>
-                            <span>Transaksi Gerai</span>
+                            <span>Transaksi</span>
                         </div>
                     </a>
 
-                    {{-- Barang Masuk --}}
-                    <a href="{{ route('admin.owner.barang-masuk.index') }}" 
-                       wire:navigate
-                       class="flex items-center justify-between px-3 py-2 text-xs rounded-xl transition-colors group {{ request()->routeIs('admin.owner.barang-masuk*') ? 'sidebar-active' : 'text-slate-600 hover:bg-slate-50' }}">
-                        <div class="flex items-center gap-2.5">
-                            <i class="w-4 text-center fa-solid fa-dolly text-slate-400 group-hover:text-slate-600"></i>
-                            <span>Riwayat Barang Masuk</span>
-                        </div>
-                    </a>
 
                     {{-- Laporan Penjualan --}}
-                    <a href="{{ route('admin.owner.laporan.penjualan') }}" 
-                       wire:navigate
+                    <a href="{{ route('admin.laporan.penjualan') }}" 
                        class="flex items-center gap-2.5 px-3 py-2 text-xs rounded-xl transition-colors group {{ request()->routeIs('admin.owner.laporan*') || request()->routeIs('admin.laporan*') ? 'sidebar-active' : 'text-slate-600 hover:bg-slate-50' }}">
                         <i class="w-4 text-center fa-solid fa-file-invoice-dollar text-slate-400 group-hover:text-slate-600"></i>
                         <span>Laporan Penjualan</span>
                     </a>
+                </div>
 
-                    {{-- Chat Pelanggan --}}
-                    <a href="{{ route('admin.chat.index') }}" 
-                       wire:navigate
-                       class="flex items-center justify-between px-3 py-2 text-xs rounded-xl transition-colors group {{ request()->routeIs('admin.chat*') ? 'sidebar-active' : 'text-slate-600 hover:bg-slate-50' }}">
+                {{-- Bagian 2: Katalog --}}
+                <div class="space-y-1">
+                    <p class="px-3 text-[10px] font-bold tracking-wider text-slate-400 uppercase">
+                        Katalog
+                    </p>
+
+                    {{-- Produk --}}
+                    <a href="{{ route('admin.produk.index') }}" 
+                       class="flex items-center justify-between px-3 py-2 text-xs rounded-xl transition-colors group {{ request()->routeIs('admin.produk*') || request()->routeIs('admin.owner.barang-masuk*') ? 'sidebar-active' : 'text-slate-600 hover:bg-slate-50' }}">
                         <div class="flex items-center gap-2.5">
-                            <i class="w-4 text-center fa-solid fa-comments text-slate-400 group-hover:text-slate-600"></i>
-                            <span>Chat Pelanggan</span>
+                            <i class="w-4 text-center fa-solid fa-helmet-safety text-slate-400 group-hover:text-slate-600"></i>
+                            <span>Produk</span>
                         </div>
-                        @if(($nav_chat_unread_count ?? 0) > 0)
-                            <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-rose-500 text-white animate-pulse">
-                                {{ $nav_chat_unread_count }}
+                        @if(($nav_critical_stock_count ?? 0) > 0)
+                            <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-rose-100 text-rose-700" title="{{ $nav_critical_stock_count }} varian menipis/habis">
+                                {{ $nav_critical_stock_count }}
                             </span>
                         @endif
                     </a>
-                </div>
 
-                {{-- Section B: Manajemen & Toko --}}
-                <div class="space-y-1">
-                    <p class="px-3 text-[10px] font-bold tracking-wider text-slate-400 uppercase">
-                        Manajemen &amp; Toko
-                    </p>
-
-                    {{-- Kelola Karyawan --}}
-                    <a href="{{ route('admin.owner.user.index') }}" 
-                       wire:navigate
-                       class="flex items-center gap-2.5 px-3 py-2 text-xs rounded-xl transition-colors group {{ request()->routeIs('admin.owner.user*') || request()->routeIs('admin.user*') ? 'sidebar-active' : 'text-slate-600 hover:bg-slate-50' }}">
-                        <i class="w-4 text-center fa-solid fa-users-gear text-slate-400 group-hover:text-slate-600"></i>
-                        <span>Kelola Karyawan</span>
-                    </a>
-
-                    {{-- Atribut Helm --}}
+                    {{-- Kategori & Merk --}}
                     <a href="{{ route('admin.atribut.index') }}" 
-                       wire:navigate
                        class="flex items-center gap-2.5 px-3 py-2 text-xs rounded-xl transition-colors group {{ request()->routeIs('admin.atribut*') || request()->routeIs('admin.merk*') || request()->routeIs('admin.kategori*') || request()->routeIs('admin.warna*') ? 'sidebar-active' : 'text-slate-600 hover:bg-slate-50' }}">
                         <i class="w-4 text-center fa-solid fa-tags text-slate-400 group-hover:text-slate-600"></i>
-                        <span>Atribut Helm</span>
+                        <span>Kategori &amp; Merk</span>
+                    </a>
+                </div>
+
+                {{-- Bagian 3: Toko --}}
+                <div class="space-y-1">
+                    <p class="px-3 text-[10px] font-bold tracking-wider text-slate-400 uppercase">
+                        Toko
+                    </p>
+
+                    {{-- Karyawan --}}
+                    <a href="{{ route('admin.user.index') }}" 
+                       class="flex items-center gap-2.5 px-3 py-2 text-xs rounded-xl transition-colors group {{ request()->routeIs('admin.owner.user*') || request()->routeIs('admin.user*') ? 'sidebar-active' : 'text-slate-600 hover:bg-slate-50' }}">
+                        <i class="w-4 text-center fa-solid fa-users-gear text-slate-400 group-hover:text-slate-600"></i>
+                        <span>Karyawan</span>
                     </a>
 
-                    {{-- Log Aktivitas --}}
-                    <a href="{{ route('admin.owner.activity-log') }}" 
-                       wire:navigate
+                    {{-- Riwayat Aktivitas --}}
+                    <a href="{{ route('admin.activity-log.index') }}" 
                        class="flex items-center gap-2.5 px-3 py-2 text-xs rounded-xl transition-colors group {{ request()->routeIs('admin.owner.activity-log*') || request()->routeIs('admin.activity-log*') ? 'sidebar-active' : 'text-slate-600 hover:bg-slate-50' }}">
                         <i class="w-4 text-center fa-solid fa-clock-rotate-left text-slate-400 group-hover:text-slate-600"></i>
-                        <span>Log Aktivitas</span>
+                        <span>Riwayat Aktivitas</span>
                     </a>
 
-                    {{-- Pengaturan Toko --}}
-                    <a href="{{ route('admin.owner.pengaturan') }}" 
-                       wire:navigate
+                    {{-- Pengaturan --}}
+                    <a href="{{ route('admin.pengaturan') }}" 
                        class="flex items-center gap-2.5 px-3 py-2 text-xs rounded-xl transition-colors group {{ request()->routeIs('admin.owner.pengaturan*') || request()->routeIs('admin.pengaturan*') ? 'sidebar-active' : 'text-slate-600 hover:bg-slate-50' }}">
                         <i class="w-4 text-center fa-solid fa-sliders text-slate-400 group-hover:text-slate-600"></i>
-                        <span>Pengaturan Toko</span>
+                        <span>Pengaturan</span>
                     </a>
                 </div>
                 @endif
@@ -324,13 +434,22 @@
 
                 {{-- Right: Notification + Profile + Logout --}}
                 <div class="flex items-center gap-2">
-                    {{-- Operational Notification Bell Dropdown --}}
+                    {{-- Notification Bell Dropdown --}}
                     @php
                         $notifPickup = $nav_pickup_count ?? 0;
                         $notifPending = $nav_pending_count ?? 0;
                         $notifStock = $nav_critical_stock_count ?? 0;
-                        $notifChat = $nav_chat_unread_count ?? 0;
+                        $notifChat = $isOwner ? 0 : ($nav_chat_unread_count ?? 0);
                         $notifTotal = $notifPickup + $notifPending + ($notifStock > 0 ? 1 : 0) + ($notifChat > 0 ? 1 : 0);
+                        $notifPickupUrl = $isOwner
+                            ? route('admin.owner.transaksi-karyawan.index', ['status' => 'ready'])
+                            : route('admin.pesanan.index', ['status' => 'ready']);
+                        $notifPendingUrl = $isOwner
+                            ? route('admin.owner.transaksi-karyawan.index', ['status' => 'pending'])
+                            : route('admin.pesanan.index', ['status' => 'pending']);
+                        $notifStockUrl = $isOwner
+                            ? route('admin.produk.index', ['stok_filter' => 'kritis_habis'])
+                            : route('admin.stok.index', ['stok_filter' => 'kritis_habis']);
                     @endphp
                     <div class="relative" x-data="{ notifOpen: false }" @click.outside="notifOpen = false">
                         <button type="button" 
@@ -369,7 +488,7 @@
 
                             <div class="divide-y divide-slate-100 max-h-72 overflow-y-auto">
                                 @if($notifPickup > 0)
-                                    <a href="{{ route('admin.pesanan.index', ['status' => 'ready']) }}" @click="notifOpen = false" wire:navigate class="p-3 flex items-start gap-3 hover:bg-slate-50 transition-colors group">
+                                    <a href="{{ $notifPickupUrl }}" @click="notifOpen = false" class="p-3 flex items-start gap-3 hover:bg-slate-50 transition-colors group">
                                         <div class="w-7 h-7 rounded-lg bg-emerald-50 text-emerald-600 flex items-center justify-center shrink-0 text-xs mt-0.5">
                                             <i class="fa-solid fa-box-open"></i>
                                         </div>
@@ -378,30 +497,30 @@
                                                 {{ $notifPickup }} Pesanan Siap Diambil
                                             </p>
                                             <p class="text-[11px] text-slate-400 mt-0.5">
-                                                Menunggu pengambilan pelanggan
+                                                Menunggu diambil pelanggan di toko
                                             </p>
                                         </div>
                                     </a>
                                 @endif
 
                                 @if($notifPending > 0)
-                                    <a href="{{ route('admin.pesanan.index', ['status' => 'pending']) }}" @click="notifOpen = false" wire:navigate class="p-3 flex items-start gap-3 hover:bg-slate-50 transition-colors group">
+                                    <a href="{{ $notifPendingUrl }}" @click="notifOpen = false" class="p-3 flex items-start gap-3 hover:bg-slate-50 transition-colors group">
                                         <div class="w-7 h-7 rounded-lg bg-amber-50 text-amber-600 flex items-center justify-center shrink-0 text-xs mt-0.5">
                                             <i class="fa-solid fa-file-invoice"></i>
                                         </div>
                                         <div class="min-w-0 flex-1">
                                             <p class="text-xs font-semibold text-slate-800 group-hover:text-blue-600 transition-colors truncate">
-                                                {{ $notifPending }} Menunggu Konfirmasi
+                                                {{ $notifPending }} Pembayaran Perlu Dicek
                                             </p>
                                             <p class="text-[11px] text-slate-400 mt-0.5">
-                                                Verifikasi bukti transfer
+                                                Menunggu verifikasi bukti transfer
                                             </p>
                                         </div>
                                     </a>
                                 @endif
 
                                 @if($notifStock > 0)
-                                    <a href="{{ route('admin.produk.index', ['stok_filter' => 'kritis_habis']) }}" @click="notifOpen = false" wire:navigate class="p-3 flex items-start gap-3 hover:bg-slate-50 transition-colors group">
+                                    <a href="{{ $notifStockUrl }}" @click="notifOpen = false" class="p-3 flex items-start gap-3 hover:bg-slate-50 transition-colors group">
                                         <div class="w-7 h-7 rounded-lg bg-rose-50 text-rose-600 flex items-center justify-center shrink-0 text-xs mt-0.5">
                                             <i class="fa-solid fa-triangle-exclamation"></i>
                                         </div>
@@ -410,23 +529,23 @@
                                                 {{ $notifStock }} Varian Perlu Restok
                                             </p>
                                             <p class="text-[11px] text-slate-400 mt-0.5">
-                                                Stok habis atau menipis
+                                                Stok menipis atau sudah habis
                                             </p>
                                         </div>
                                     </a>
                                 @endif
 
-                                @if($notifChat > 0)
-                                    <a href="{{ route('admin.chat.index') }}" @click="notifOpen = false" wire:navigate class="p-3 flex items-start gap-3 hover:bg-slate-50 transition-colors group">
+                                @if(!$isOwner && $notifChat > 0)
+                                    <a href="{{ route('admin.chat.index') }}" @click="notifOpen = false" class="p-3 flex items-start gap-3 hover:bg-slate-50 transition-colors group">
                                         <div class="w-7 h-7 rounded-lg bg-blue-50 text-blue-600 flex items-center justify-center shrink-0 text-xs mt-0.5">
                                             <i class="fa-solid fa-comments"></i>
                                         </div>
                                         <div class="min-w-0 flex-1">
                                             <p class="text-xs font-semibold text-slate-800 group-hover:text-blue-600 transition-colors truncate">
-                                                {{ $notifChat }} Pesan Chat Baru
+                                                {{ $notifChat }} Pesan Baru Pelanggan
                                             </p>
                                             <p class="text-[11px] text-slate-400 mt-0.5">
-                                                Pelanggan membutuhkan respon
+                                                Menunggu balasan kasir
                                             </p>
                                         </div>
                                     </a>
@@ -465,8 +584,10 @@
                                     {{ $authUser->nama_lengkap }}
                                 </span>
                             </div>
-                            <i class="fa-solid fa-chevron-down text-[9px] text-slate-400 group-hover:text-slate-600 transition-transform duration-200 hidden sm:block ml-0.5"
-                               :class="{ 'rotate-180': userMenu }"></i>
+                            <span class="hidden sm:inline-flex items-center ml-0.5 text-[9px] text-slate-400 group-hover:text-slate-600 transition-transform duration-200"
+                                  :class="{ 'rotate-180': userMenu }">
+                                <i class="fa-solid fa-chevron-down"></i>
+                            </span>
                         </button>
 
                         {{-- Dropdown Panel --}}
@@ -490,16 +611,25 @@
                                         Online
                                     </span>
                                 </div>
+                                <p class="text-[11px] text-slate-500 mt-0.5">
+                                    {{ $roleLabel }}
+                                </p>
                             </div>
 
                             {{-- Menu Links --}}
                             <div class="p-1">
                                 <a href="{{ route('admin.profil') }}" 
                                    @click="userMenu = false"
-                                   wire:navigate
                                    class="flex items-center gap-2.5 px-2.5 py-2 rounded-lg text-xs font-medium text-slate-700 hover:text-slate-900 hover:bg-slate-50 transition-colors group">
                                     <i class="fa-regular fa-id-badge text-slate-400 group-hover:text-slate-600 text-xs w-4 text-center"></i>
                                     <span>Ubah Profil</span>
+                                </a>
+                                <a href="{{ route('home') }}" 
+                                   target="_blank"
+                                   @click="userMenu = false"
+                                   class="flex items-center gap-2.5 px-2.5 py-2 rounded-lg text-xs font-medium text-slate-700 hover:text-slate-900 hover:bg-slate-50 transition-colors group">
+                                    <i class="fa-solid fa-arrow-up-right-from-square text-slate-400 group-hover:text-slate-600 text-xs w-4 text-center"></i>
+                                    <span>Lihat Etalase Toko</span>
                                 </a>
                             </div>
 
@@ -522,7 +652,7 @@
             </header>
 
             {{-- Main Scrollable Content --}}
-            <main class="flex-1 p-4 sm:p-6 lg:p-6 pb-24 lg:pb-8">
+            <main class="flex-1 p-4 sm:p-6 lg:p-6 pb-28 lg:pb-8">
                 <div class="w-full max-w-7xl mx-auto">
                     @yield('content')
                 </div>
@@ -533,346 +663,269 @@
     </div>
 
     {{-- ======================================================== --}}
-    {{-- 3. MOBILE BOTTOM NAVIGATION BAR (Fixed on lg:hidden)      --}}
+    {{-- 3. MOBILE FLOATING NAVIGATION DOCK (lg:hidden, iPhone UI) --}}
     {{-- ======================================================== --}}
-    <nav class="lg:hidden fixed bottom-0 inset-x-0 z-40 bg-white/95 backdrop-blur-md border-t border-slate-200/90 shadow-lg px-2 py-1 pb-[max(0.35rem,env(safe-area-inset-bottom))] flex items-center justify-around">
-        
-        @if(!$isOwner)
-            {{-- Navigasi Karyawan --}}
-            {{-- 1. Kasir / Dashboard --}}
-            <a href="{{ route('admin.dashboard') }}" 
-               wire:navigate
-               class="flex flex-col items-center justify-center py-1 px-2.5 rounded-xl transition-colors {{ request()->routeIs('admin.dashboard') ? 'text-blue-600 font-bold' : 'text-slate-500 hover:text-slate-800' }}">
-                <i class="fa-solid fa-chart-pie text-base"></i>
-                <span class="text-[10px] mt-0.5">Kasir</span>
-            </a>
+    @php
+        if (!$isOwner) {
+            $isHomeActive    = request()->routeIs('admin.dashboard');
+            $isPesananActive = request()->routeIs('admin.pesanan*') || request()->routeIs('admin.pickup*');
+            $isStokActive    = request()->routeIs('admin.stok*');
+            $isChatActive    = request()->routeIs('admin.chat*');
+            $isRiwayatActive = request()->routeIs('admin.karyawan.riwayat*');
+            $activeNavIdx    = $isHomeActive ? 0 : ($isPesananActive ? 1 : ($isStokActive ? 2 : ($isChatActive ? 3 : ($isRiwayatActive ? 4 : 0))));
+        } else {
+            $isOwnerHomeActive      = request()->routeIs('admin.dashboard');
+            $isOwnerTransaksiActive = request()->routeIs('admin.owner.transaksi-karyawan*');
+            $isOwnerProdukActive    = request()->routeIs('admin.produk*') || request()->routeIs('admin.owner.barang-masuk*');
+            $isOwnerLaporanActive   = request()->routeIs('admin.owner.laporan*') || request()->routeIs('admin.laporan*');
+            $isOwnerExtraActive     = request()->routeIs('admin.atribut*') || request()->routeIs('admin.merk*') || request()->routeIs('admin.kategori*') || request()->routeIs('admin.warna*')
+                || request()->routeIs('admin.owner.user*') || request()->routeIs('admin.user*')
+                || request()->routeIs('admin.owner.activity-log*') || request()->routeIs('admin.activity-log*')
+                || request()->routeIs('admin.owner.pengaturan*') || request()->routeIs('admin.pengaturan*');
+            $activeNavIdx = $isOwnerHomeActive ? 0 : ($isOwnerTransaksiActive ? 1 : ($isOwnerProdukActive ? 2 : ($isOwnerLaporanActive ? 3 : ($isOwnerExtraActive ? 4 : 0))));
+        }
+    @endphp
+    <div class="lg:hidden fixed bottom-0 inset-x-0 z-40 px-2.5 sm:px-5 pb-[max(0.5rem,env(safe-area-inset-bottom))] pt-2 pointer-events-none">
+        <nav aria-label="Navigasi Mobile"
+             x-data="{
+                 target: {{ $activeNavIdx }},
+                 idx: (() => {
+                     try {
+                         const saved = sessionStorage.getItem('__adminNavFrom');
+                         if (saved !== null && !Number.isNaN(Number(saved))) return Number(saved);
+                     } catch (e) {}
+                     return {{ $activeNavIdx }};
+                 })(),
+                 animated: false,
+                 init() {
+                     let from = null;
+                     try {
+                         const saved = sessionStorage.getItem('__adminNavFrom');
+                         if (saved !== null) {
+                             from = Number(saved);
+                             sessionStorage.removeItem('__adminNavFrom');
+                         }
+                     } catch (e) {}
+                     if (from !== null && !Number.isNaN(from) && from !== this.target) {
+                         requestAnimationFrame(() => {
+                             requestAnimationFrame(() => {
+                                 this.animated = true;
+                                 this.idx = this.target;
+                             });
+                         });
+                     } else {
+                         requestAnimationFrame(() => { this.animated = true; });
+                     }
+                 },
+                 saveOrigin() {
+                     try { sessionStorage.setItem('__adminNavFrom', String(this.target)); } catch (e) {}
+                 }
+             }"
+             style="background-color: rgba(255, 255, 255, 0.78); -webkit-backdrop-filter: blur(32px) saturate(190%); backdrop-filter: blur(32px) saturate(190%); border: 1px solid rgba(15, 23, 42, 0.08); box-shadow: 0 10px 30px rgba(15, 23, 42, 0.10), inset 0 1px 0 rgba(255, 255, 255, 0.92);"
+             class="pointer-events-auto w-full max-w-xl mx-auto rounded-full p-1">
+            <div class="relative grid grid-cols-5 items-center">
+                {{-- Indikator Kapsul Geser Halus ala iPhone --}}
+                <span aria-hidden="true"
+                      class="pointer-events-none absolute inset-y-0 left-0 w-1/5 rounded-full"
+                      :style="`transform: translateX(${idx * 100}%); transition: ${animated ? 'transform 340ms cubic-bezier(0.22, 1, 0.36, 1)' : 'none'}; background-color: rgba(24, 24, 27, 0.085); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.75);`"></span>
 
-            {{-- 2. Transaksi (Pusat Kasir & Pesanan) --}}
-            <a href="{{ route('admin.pesanan.index') }}" 
-               wire:navigate
-               class="flex flex-col items-center justify-center py-1 px-2 rounded-xl transition-colors relative {{ request()->routeIs('admin.pesanan*') || request()->routeIs('admin.pickup*') ? 'text-blue-600 font-bold' : 'text-slate-500 hover:text-slate-800' }}">
-                <div class="relative">
-                    <i class="fa-solid fa-receipt text-base"></i>
-                    @if(($nav_transaksi_count ?? 0) > 0)
-                        <span class="absolute -top-1.5 -right-3 px-1.5 py-0.2 rounded-full text-[9px] font-bold bg-amber-500 text-white ring-2 ring-white">
-                            {{ $nav_transaksi_count }}
-                        </span>
-                    @endif
-                </div>
-                <span class="text-[10px] mt-0.5">Transaksi</span>
-            </a>
+                @if(!$isOwner)
+                    <a href="{{ route('admin.dashboard') }}"
+                       @click="saveOrigin()"
+                       class="relative z-10 flex flex-col items-center justify-center gap-0.5 py-1.5 px-1 rounded-full text-[10px] tracking-tight leading-none transition-all duration-200 active:scale-95 {{ $isHomeActive ? 'text-zinc-900 font-semibold' : 'text-slate-500 font-medium hover:text-zinc-800' }}">
+                        <i class="fa-solid fa-house text-[14px] transition-transform duration-200 {{ $isHomeActive ? 'scale-105' : '' }}"></i>
+                        <span>Beranda</span>
+                    </a>
 
-            {{-- 3. Riwayat Kasir --}}
-            <a href="{{ route('admin.karyawan.riwayat') }}" 
-               wire:navigate
-               class="flex flex-col items-center justify-center py-1 px-2 rounded-xl transition-colors relative {{ request()->routeIs('admin.karyawan.riwayat*') ? 'text-blue-600 font-bold' : 'text-slate-500 hover:text-slate-800' }}">
-                <i class="fa-solid fa-clock-rotate-left text-base"></i>
-                <span class="text-[10px] mt-0.5">Riwayat</span>
-            </a>
-
-            {{-- 4. Produk & Cek Stok --}}
-            <a href="{{ route('admin.produk.index') }}" 
-               wire:navigate
-               class="flex flex-col items-center justify-center py-1 px-2 rounded-xl transition-colors relative {{ request()->routeIs('admin.produk*') || request()->routeIs('admin.stok*') ? 'text-blue-600 font-bold' : 'text-slate-500 hover:text-slate-800' }}">
-                <div class="relative">
-                    <i class="fa-solid fa-boxes-stacked text-base"></i>
-                    @if(($nav_critical_stock_count ?? 0) > 0)
-                        <span class="absolute -top-1.5 -right-3 px-1.5 py-0.2 rounded-full text-[9px] font-bold bg-rose-500 text-white ring-2 ring-white">
-                            {{ $nav_critical_stock_count }}
-                        </span>
-                    @endif
-                </div>
-                <span class="text-[10px] mt-0.5">Stok</span>
-            </a>
-        @else
-            {{-- Navigasi Owner (Tanpa Transaksi Kasir / Katalog Operasional) --}}
-            {{-- 1. Ringkasan Bisnis --}}
-            <a href="{{ route('admin.dashboard') }}" 
-               wire:navigate
-               class="flex flex-col items-center justify-center py-1 px-2 rounded-xl transition-colors {{ request()->routeIs('admin.dashboard') ? 'text-blue-600 font-bold' : 'text-slate-500 hover:text-slate-800' }}">
-                <i class="fa-solid fa-chart-pie text-base"></i>
-                <span class="text-[10px] mt-0.5">Ringkasan</span>
-            </a>
-
-            {{-- 2. Transaksi Gerai --}}
-            <a href="{{ route('admin.owner.transaksi-karyawan.index') }}" 
-               wire:navigate
-               class="flex flex-col items-center justify-center py-1 px-2 rounded-xl transition-colors relative {{ request()->routeIs('admin.owner.transaksi-karyawan*') ? 'text-blue-600 font-bold' : 'text-slate-500 hover:text-slate-800' }}">
-                <i class="fa-solid fa-cash-register text-base"></i>
-                <span class="text-[10px] mt-0.5">Trx Kasir</span>
-            </a>
-
-            {{-- 3. Riwayat Barang Masuk --}}
-            <a href="{{ route('admin.owner.barang-masuk.index') }}" 
-               wire:navigate
-               class="flex flex-col items-center justify-center py-1 px-2 rounded-xl transition-colors relative {{ request()->routeIs('admin.owner.barang-masuk*') ? 'text-blue-600 font-bold' : 'text-slate-500 hover:text-slate-800' }}">
-                <i class="fa-solid fa-dolly text-base"></i>
-                <span class="text-[10px] mt-0.5">Brg Masuk</span>
-            </a>
-
-            {{-- 4. Laporan Penjualan --}}
-            <a href="{{ route('admin.owner.laporan.penjualan') }}" 
-               wire:navigate
-               class="flex flex-col items-center justify-center py-1 px-2 rounded-xl transition-colors relative {{ request()->routeIs('admin.owner.laporan*') || request()->routeIs('admin.laporan*') ? 'text-blue-600 font-bold' : 'text-slate-500 hover:text-slate-800' }}">
-                <i class="fa-solid fa-file-invoice-dollar text-base"></i>
-                <span class="text-[10px] mt-0.5">Laporan</span>
-            </a>
-        @endif
-
-        {{-- Menu Drawer Trigger --}}
-        <button type="button" 
-                @click="mobileDrawer = true" 
-                class="flex flex-col items-center justify-center py-1 px-2.5 rounded-xl text-slate-500 hover:text-slate-800 transition-colors">
-            <i class="fa-solid fa-bars text-base"></i>
-            <span class="text-[10px] mt-0.5">Menu</span>
-        </button>
-
-    </nav>
-
-    {{-- ======================================================== --}}
-    {{-- 4. MOBILE SLIDE-OVER DRAWER (Offcanvas for extra items)  --}}
-    {{-- ======================================================== --}}
-    <div x-show="mobileDrawer" 
-         x-cloak 
-         class="relative z-50 lg:hidden" 
-         role="dialog" 
-         aria-modal="true">
-        
-        {{-- Backdrop --}}
-        <div x-show="mobileDrawer" 
-             x-transition:enter="transition-opacity ease-linear duration-300"
-             x-transition:enter-start="opacity-0"
-             x-transition:enter-end="opacity-100"
-             x-transition:leave="transition-opacity ease-linear duration-300"
-             x-transition:leave-start="opacity-100"
-             x-transition:leave-end="opacity-0"
-             class="fixed inset-0 bg-slate-900/50 backdrop-blur-xs" 
-             @click="mobileDrawer = false"></div>
-
-        <div class="fixed inset-0 flex justify-end">
-            <div x-show="mobileDrawer" 
-                 x-transition:enter="transition ease-in-out duration-300 transform"
-                 x-transition:enter-start="translate-x-full"
-                 x-transition:enter-end="translate-x-0"
-                 x-transition:leave="transition ease-in-out duration-300 transform"
-                 x-transition:leave-start="translate-x-0"
-                 x-transition:leave-end="translate-x-full"
-                 class="relative ml-auto w-full max-w-xs bg-white h-full shadow-2xl flex flex-col justify-between overflow-y-auto">
-                
-                {{-- Drawer Header --}}
-                <div>
-                    <div class="p-4 border-b border-slate-100 flex items-center justify-between">
-                        <div class="flex items-center gap-2.5">
-                            <div class="w-8 h-8 rounded-lg bg-slate-900 text-white flex items-center justify-center font-bold text-xs shadow-2xs">
-                                <i class="fa-solid fa-helmet-safety"></i>
-                            </div>
-                            <div>
-                                <p class="text-xs font-extrabold text-slate-900 leading-tight">Bayeng Helm</p>
-                                <span class="text-[10px] text-slate-400 font-medium">{{ $roleLabel }}</span>
-                            </div>
-                        </div>
-                        <button type="button" @click="mobileDrawer = false" class="w-8 h-8 rounded-lg text-slate-400 hover:text-slate-600 hover:bg-slate-100 flex items-center justify-center">
-                            <i class="fa-solid fa-xmark text-sm"></i>
-                        </button>
-                    </div>
-
-                    {{-- User Profile Card --}}
-                    @if($authUser)
-                    <div class="p-3.5 bg-slate-50 border-b border-slate-100 flex items-center justify-between">
-                        <div class="flex items-center gap-2.5 min-w-0">
-                            <div class="w-8 h-8 rounded-lg bg-slate-900 text-white font-bold text-xs flex items-center justify-center shrink-0">
-                                {{ strtoupper(substr($authUser->nama_lengkap, 0, 1)) }}
-                            </div>
-                            <div class="min-w-0 leading-tight">
-                                <p class="text-xs font-semibold text-slate-900 truncate">{{ $authUser->nama_lengkap }}</p>
-                                <span class="text-[10px] font-medium text-slate-500">
-                                    {{ $roleLabel }}
+                    <a href="{{ route('admin.pesanan.index') }}"
+                       @click="saveOrigin()"
+                       class="relative z-10 flex flex-col items-center justify-center gap-0.5 py-1.5 px-1 rounded-full text-[10px] tracking-tight leading-none transition-all duration-200 active:scale-95 {{ $isPesananActive ? 'text-zinc-900 font-semibold' : 'text-slate-500 font-medium hover:text-zinc-800' }}">
+                        <div class="relative">
+                            <i class="fa-solid fa-receipt text-[14px] transition-transform duration-200 {{ $isPesananActive ? 'scale-105' : '' }}"></i>
+                            @if(($nav_transaksi_count ?? 0) > 0)
+                                <span class="absolute -top-1.5 -right-2.5 min-w-[15px] h-[15px] px-1 rounded-full text-[9px] font-bold bg-amber-500 text-white flex items-center justify-center leading-none ring-2 ring-white/90">
+                                    {{ $nav_transaksi_count }}
                                 </span>
-                            </div>
+                            @endif
                         </div>
-                        <a href="{{ route('admin.profil') }}" @click="mobileDrawer = false" wire:navigate class="text-xs text-blue-600 font-semibold hover:underline shrink-0">
-                            Profil
-                        </a>
-                    </div>
-                    @endif
+                        <span>Pesanan</span>
+                    </a>
 
-                    {{-- Drawer Navigation --}}
-                    <div class="p-3 space-y-4 text-xs">
-                        {{-- Operasional Kasir (Karyawan Only) --}}
-                        @if(!$isOwner)
-                        <div class="space-y-1">
-                            <p class="text-[10px] font-bold text-slate-400 uppercase tracking-wider px-2">Menu Utama</p>
-                            <a href="{{ route('admin.dashboard') }}" @click="mobileDrawer = false" wire:navigate class="flex items-center gap-2.5 px-3 py-2 rounded-lg text-slate-700 hover:bg-slate-50 {{ request()->routeIs('admin.dashboard') ? 'bg-slate-100 font-semibold text-slate-900' : '' }}">
-                                <i class="fa-solid fa-chart-pie text-slate-400 w-4"></i>
-                                <span>Dashboard Kasir</span>
-                            </a>
-                            <a href="{{ route('admin.pesanan.index') }}" @click="mobileDrawer = false" wire:navigate class="flex items-center justify-between px-3 py-2 rounded-lg text-slate-700 hover:bg-slate-50 {{ request()->routeIs('admin.pesanan*') || request()->routeIs('admin.pickup*') ? 'bg-slate-100 font-semibold text-slate-900' : '' }}">
-                                <div class="flex items-center gap-2.5">
-                                    <i class="fa-solid fa-receipt text-slate-400 w-4"></i>
-                                    <span>Transaksi Kasir</span>
-                                </div>
-                                @if(($nav_transaksi_count ?? 0) > 0)
-                                    <span class="px-1.5 py-0.2 rounded-full text-[10px] font-bold bg-amber-100 text-amber-700">
-                                        {{ $nav_transaksi_count }}
-                                    </span>
-                                @endif
-                            </a>
-                            <a href="{{ route('admin.karyawan.riwayat') }}" @click="mobileDrawer = false" wire:navigate class="flex items-center gap-2.5 px-3 py-2 rounded-lg text-slate-700 hover:bg-slate-50 {{ request()->routeIs('admin.karyawan.riwayat*') ? 'bg-slate-100 font-semibold text-slate-900' : '' }}">
-                                <i class="fa-solid fa-clock-rotate-left text-slate-400 w-4"></i>
-                                <span>Riwayat Kasir</span>
-                            </a>
-                            <a href="{{ route('admin.produk.index') }}" @click="mobileDrawer = false" wire:navigate class="flex items-center justify-between px-3 py-2 rounded-lg text-slate-700 hover:bg-slate-50 {{ request()->routeIs('admin.produk*') || request()->routeIs('admin.stok*') ? 'bg-slate-100 font-semibold text-slate-900' : '' }}">
-                                <div class="flex items-center gap-2.5">
-                                    <i class="fa-solid fa-boxes-stacked text-slate-400 w-4"></i>
-                                    <span>Katalog &amp; Cek Stok</span>
-                                </div>
-                                @if(($nav_critical_stock_count ?? 0) > 0)
-                                    <span class="px-1.5 py-0.2 rounded-full text-[10px] font-bold bg-rose-100 text-rose-700">
-                                        {{ $nav_critical_stock_count }}
-                                    </span>
-                                @endif
-                            </a>
-                            <a href="{{ route('admin.chat.index') }}" @click="mobileDrawer = false" wire:navigate class="flex items-center justify-between px-3 py-2 rounded-lg text-slate-700 hover:bg-slate-50 {{ request()->routeIs('admin.chat*') ? 'bg-slate-100 font-semibold text-slate-900' : '' }}">
-                                <div class="flex items-center gap-2.5">
-                                    <i class="fa-solid fa-comments text-slate-400 w-4"></i>
-                                    <span>Chat Pelanggan</span>
-                                </div>
-                                @if(($nav_chat_unread_count ?? 0) > 0)
-                                    <span class="px-1.5 py-0.2 rounded-full text-[10px] font-bold bg-rose-500 text-white">
-                                        {{ $nav_chat_unread_count }}
-                                    </span>
-                                @endif
-                            </a>
+                    <a href="{{ route('admin.stok.index') }}"
+                       @click="saveOrigin()"
+                       class="relative z-10 flex flex-col items-center justify-center gap-0.5 py-1.5 px-1 rounded-full text-[10px] tracking-tight leading-none transition-all duration-200 active:scale-95 {{ $isStokActive ? 'text-zinc-900 font-semibold' : 'text-slate-500 font-medium hover:text-zinc-800' }}">
+                        <div class="relative">
+                            <i class="fa-solid fa-boxes-stacked text-[14px] transition-transform duration-200 {{ $isStokActive ? 'scale-105' : '' }}"></i>
+                            @if(($nav_critical_stock_count ?? 0) > 0)
+                                <span class="absolute -top-1.5 -right-2.5 min-w-[15px] h-[15px] px-1 rounded-full text-[9px] font-bold bg-rose-500 text-white flex items-center justify-center leading-none ring-2 ring-white/90">
+                                    {{ $nav_critical_stock_count }}
+                                </span>
+                            @endif
                         </div>
-                        @endif
+                        <span>Stok</span>
+                    </a>
 
-                        {{-- Menu Khusus Owner --}}
-                        @if($isOwner)
-                        <div class="space-y-1">
-                            <p class="text-[10px] font-bold text-slate-400 uppercase tracking-wider px-2">Menu Utama</p>
-                            <a href="{{ route('admin.dashboard') }}" @click="mobileDrawer = false" wire:navigate class="flex items-center gap-2.5 px-3 py-2 rounded-lg text-slate-700 hover:bg-slate-50 {{ request()->routeIs('admin.dashboard') ? 'bg-slate-100 font-semibold text-slate-900' : '' }}">
-                                <i class="fa-solid fa-chart-pie text-slate-400 w-4"></i>
-                                <span>Dashboard Bisnis</span>
-                            </a>
-                            <a href="{{ route('admin.owner.transaksi-karyawan.index') }}" @click="mobileDrawer = false" wire:navigate class="flex items-center gap-2.5 px-3 py-2 rounded-lg text-slate-700 hover:bg-slate-50 {{ request()->routeIs('admin.owner.transaksi-karyawan*') ? 'bg-slate-100 font-semibold text-slate-900' : '' }}">
-                                <i class="fa-solid fa-cash-register text-slate-400 w-4"></i>
-                                <span>Transaksi Gerai</span>
-                            </a>
-                            <a href="{{ route('admin.owner.barang-masuk.index') }}" @click="mobileDrawer = false" wire:navigate class="flex items-center gap-2.5 px-3 py-2 rounded-lg text-slate-700 hover:bg-slate-50 {{ request()->routeIs('admin.owner.barang-masuk*') ? 'bg-slate-100 font-semibold text-slate-900' : '' }}">
-                                <i class="fa-solid fa-dolly text-slate-400 w-4"></i>
-                                <span>Riwayat Barang Masuk</span>
-                            </a>
-                            <a href="{{ route('admin.owner.laporan.penjualan') }}" @click="mobileDrawer = false" wire:navigate class="flex items-center gap-2.5 px-3 py-2 rounded-lg text-slate-700 hover:bg-slate-50 {{ request()->routeIs('admin.owner.laporan*') || request()->routeIs('admin.laporan*') ? 'bg-slate-100 font-semibold text-slate-900' : '' }}">
-                                <i class="fa-solid fa-file-invoice-dollar text-slate-400 w-4"></i>
-                                <span>Laporan Penjualan</span>
-                            </a>
-                            <a href="{{ route('admin.chat.index') }}" @click="mobileDrawer = false" wire:navigate class="flex items-center justify-between px-3 py-2 rounded-lg text-slate-700 hover:bg-slate-50 {{ request()->routeIs('admin.chat*') ? 'bg-slate-100 font-semibold text-slate-900' : '' }}">
-                                <div class="flex items-center gap-2.5">
-                                    <i class="fa-solid fa-comments text-slate-400 w-4"></i>
-                                    <span>Chat Pelanggan</span>
-                                </div>
-                                @if(($nav_chat_unread_count ?? 0) > 0)
-                                    <span class="px-1.5 py-0.2 rounded-full text-[10px] font-bold bg-rose-500 text-white">
-                                        {{ $nav_chat_unread_count }}
-                                    </span>
-                                @endif
-                            </a>
+                    <a href="{{ route('admin.chat.index') }}"
+                       @click="saveOrigin()"
+                       class="relative z-10 flex flex-col items-center justify-center gap-0.5 py-1.5 px-1 rounded-full text-[10px] tracking-tight leading-none transition-all duration-200 active:scale-95 {{ $isChatActive ? 'text-zinc-900 font-semibold' : 'text-slate-500 font-medium hover:text-zinc-800' }}">
+                        <div class="relative">
+                            <i class="fa-solid fa-comments text-[14px] transition-transform duration-200 {{ $isChatActive ? 'scale-105' : '' }}"></i>
+                            @if(($nav_chat_unread_count ?? 0) > 0)
+                                <span class="absolute -top-1.5 -right-2.5 min-w-[15px] h-[15px] px-1 rounded-full text-[9px] font-bold bg-rose-500 text-white flex items-center justify-center leading-none ring-2 ring-white/90">
+                                    {{ $nav_chat_unread_count }}
+                                </span>
+                            @endif
                         </div>
+                        <span>Chat</span>
+                    </a>
 
-                        <div class="space-y-1">
-                            <p class="text-[10px] font-bold text-slate-400 uppercase tracking-wider px-2">Manajemen &amp; Toko</p>
-                            <a href="{{ route('admin.owner.user.index') }}" @click="mobileDrawer = false" wire:navigate class="flex items-center gap-2.5 px-3 py-2 rounded-lg text-slate-700 hover:bg-slate-50 {{ request()->routeIs('admin.owner.user*') || request()->routeIs('admin.user*') ? 'bg-slate-100 font-semibold text-slate-900' : '' }}">
-                                <i class="fa-solid fa-users-gear text-slate-400 w-4"></i>
-                                <span>Kelola Karyawan</span>
-                            </a>
-                            <a href="{{ route('admin.atribut.index') }}" @click="mobileDrawer = false" wire:navigate class="flex items-center gap-2.5 px-3 py-2 rounded-lg text-slate-700 hover:bg-slate-50 {{ request()->routeIs('admin.atribut*') ? 'bg-slate-100 font-semibold text-slate-900' : '' }}">
-                                <i class="fa-solid fa-tags text-slate-400 w-4"></i>
-                                <span>Atribut Helm</span>
-                            </a>
-                            <a href="{{ route('admin.owner.activity-log') }}" @click="mobileDrawer = false" wire:navigate class="flex items-center gap-2.5 px-3 py-2 rounded-lg text-slate-700 hover:bg-slate-50 {{ request()->routeIs('admin.owner.activity-log*') || request()->routeIs('admin.activity-log*') ? 'bg-slate-100 font-semibold text-slate-900' : '' }}">
-                                <i class="fa-solid fa-clock-rotate-left text-slate-400 w-4"></i>
-                                <span>Log Aktivitas</span>
-                            </a>
-                            <a href="{{ route('admin.owner.pengaturan') }}" @click="mobileDrawer = false" wire:navigate class="flex items-center gap-2.5 px-3 py-2 rounded-lg text-slate-700 hover:bg-slate-50 {{ request()->routeIs('admin.owner.pengaturan*') || request()->routeIs('admin.pengaturan*') ? 'bg-slate-100 font-semibold text-slate-900' : '' }}">
-                                <i class="fa-solid fa-sliders text-slate-400 w-4"></i>
-                                <span>Pengaturan Toko</span>
-                            </a>
+                    <a href="{{ route('admin.karyawan.riwayat') }}"
+                       @click="saveOrigin()"
+                       class="relative z-10 flex flex-col items-center justify-center gap-0.5 py-1.5 px-1 rounded-full text-[10px] tracking-tight leading-none transition-all duration-200 active:scale-95 {{ $isRiwayatActive ? 'text-zinc-900 font-semibold' : 'text-slate-500 font-medium hover:text-zinc-800' }}">
+                        <i class="fa-solid fa-clock-rotate-left text-[14px] transition-transform duration-200 {{ $isRiwayatActive ? 'scale-105' : '' }}"></i>
+                        <span>Riwayat</span>
+                    </a>
+                @else
+                    <a href="{{ route('admin.dashboard') }}"
+                       @click="saveOrigin()"
+                       class="relative z-10 flex flex-col items-center justify-center gap-0.5 py-1.5 px-1 rounded-full text-[10px] tracking-tight leading-none transition-all duration-200 active:scale-95 {{ $isOwnerHomeActive ? 'text-zinc-900 font-semibold' : 'text-slate-500 font-medium hover:text-zinc-800' }}">
+                        <i class="fa-solid fa-chart-pie text-[14px] transition-transform duration-200 {{ $isOwnerHomeActive ? 'scale-105' : '' }}"></i>
+                        <span>Beranda</span>
+                    </a>
+
+                    <a href="{{ route('admin.owner.transaksi-karyawan.index') }}"
+                       @click="saveOrigin()"
+                       class="relative z-10 flex flex-col items-center justify-center gap-0.5 py-1.5 px-1 rounded-full text-[10px] tracking-tight leading-none transition-all duration-200 active:scale-95 {{ $isOwnerTransaksiActive ? 'text-zinc-900 font-semibold' : 'text-slate-500 font-medium hover:text-zinc-800' }}">
+                        <i class="fa-solid fa-cash-register text-[14px] transition-transform duration-200 {{ $isOwnerTransaksiActive ? 'scale-105' : '' }}"></i>
+                        <span>Transaksi</span>
+                    </a>
+
+                    <a href="{{ route('admin.produk.index') }}"
+                       @click="saveOrigin()"
+                       class="relative z-10 flex flex-col items-center justify-center gap-0.5 py-1.5 px-1 rounded-full text-[10px] tracking-tight leading-none transition-all duration-200 active:scale-95 {{ $isOwnerProdukActive ? 'text-zinc-900 font-semibold' : 'text-slate-500 font-medium hover:text-zinc-800' }}">
+                        <div class="relative">
+                            <i class="fa-solid fa-helmet-safety text-[14px] transition-transform duration-200 {{ $isOwnerProdukActive ? 'scale-105' : '' }}"></i>
+                            @if(($nav_critical_stock_count ?? 0) > 0)
+                                <span class="absolute -top-1.5 -right-2.5 min-w-[15px] h-[15px] px-1 rounded-full text-[9px] font-bold bg-rose-500 text-white flex items-center justify-center leading-none ring-2 ring-white/90">
+                                    {{ $nav_critical_stock_count }}
+                                </span>
+                            @endif
                         </div>
-                        @endif
+                        <span>Produk</span>
+                    </a>
 
-                        {{-- Eksternal --}}
-                        <div class="pt-3 border-t border-slate-100 space-y-1">
-                            <a href="{{ route('home') }}" target="_blank" class="flex items-center gap-2.5 px-3 py-2 rounded-lg text-slate-700 hover:bg-slate-50">
-                                <i class="fa-solid fa-arrow-up-right-from-square text-slate-400 w-4"></i>
-                                <span>Lihat Toko Publik</span>
-                            </a>
-                        </div>
-                    </div>
-                </div>
+                    <a href="{{ route('admin.laporan.penjualan') }}"
+                       @click="saveOrigin()"
+                       class="relative z-10 flex flex-col items-center justify-center gap-0.5 py-1.5 px-1 rounded-full text-[10px] tracking-tight leading-none transition-all duration-200 active:scale-95 {{ $isOwnerLaporanActive ? 'text-zinc-900 font-semibold' : 'text-slate-500 font-medium hover:text-zinc-800' }}">
+                        <i class="fa-solid fa-file-invoice-dollar text-[14px] transition-transform duration-200 {{ $isOwnerLaporanActive ? 'scale-105' : '' }}"></i>
+                        <span>Laporan</span>
+                    </a>
 
-                {{-- Drawer Logout Button --}}
-                <div class="p-4 border-t border-slate-100">
-                    <form action="{{ route('admin.logout') }}" method="POST">
-                        @csrf
-                        <button type="submit" class="w-full h-10 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 text-xs font-semibold inline-flex items-center justify-center gap-2 transition-colors cursor-pointer">
-                            <i class="fa-solid fa-arrow-right-from-bracket text-xs"></i>
-                            <span>Keluar dari Sistem</span>
-                        </button>
-                    </form>
-                </div>
+                    <button type="button"
+                            @click="mobileDrawer = true"
+                            class="relative z-10 flex flex-col items-center justify-center gap-0.5 py-1.5 px-1 rounded-full text-[10px] tracking-tight leading-none transition-all duration-200 active:scale-95 cursor-pointer {{ $isOwnerExtraActive ? 'text-zinc-900 font-semibold' : 'text-slate-500 font-medium hover:text-zinc-800' }}">
+                        <i class="fa-solid fa-ellipsis text-[14px] transition-transform duration-200 {{ $isOwnerExtraActive ? 'scale-105' : '' }}"></i>
+                        <span>Lainnya</span>
+                    </button>
+                @endif
+            </div>
+        </nav>
+    </div>
 
+    {{-- ======================================================== --}}
+    {{-- 4. MOBILE FLOATING SHEET MENU LAINNYA (Khusus Owner)     --}}
+    {{-- ======================================================== --}}
+    @if($isOwner)
+    <div x-show="mobileDrawer"
+         x-cloak
+         class="fixed inset-0 z-50 lg:hidden flex items-end justify-center bg-slate-900/30 backdrop-blur-xs px-2.5 pb-[max(0.65rem,env(safe-area-inset-bottom))]"
+         role="dialog"
+         aria-modal="true"
+         @keydown.escape.window="mobileDrawer = false">
+
+        <div style="background-color: rgba(255, 255, 255, 0.90); -webkit-backdrop-filter: blur(32px) saturate(190%); backdrop-filter: blur(32px) saturate(190%); border: 1px solid rgba(15, 23, 42, 0.08); box-shadow: 0 20px 50px rgba(15, 23, 42, 0.18);"
+             class="w-full max-w-xl rounded-[28px] overflow-hidden"
+             @click.outside="mobileDrawer = false"
+             x-transition:enter="transition ease-out duration-200"
+             x-transition:enter-start="opacity-0 translate-y-6 scale-95"
+             x-transition:enter-end="opacity-100 translate-y-0 scale-100"
+             x-transition:leave="transition ease-in duration-150"
+             x-transition:leave-start="opacity-100 translate-y-0 scale-100"
+             x-transition:leave-end="opacity-0 translate-y-4 scale-95">
+
+            <div class="pt-2.5 pb-1 flex justify-center">
+                <span class="w-9 h-1 rounded-full bg-slate-300/80"></span>
+            </div>
+
+            <div class="px-4 py-2 flex items-center justify-between">
+                <span class="text-xs font-bold text-slate-900 tracking-tight">Menu Lainnya</span>
+                <button type="button" @click="mobileDrawer = false" class="w-7 h-7 rounded-full bg-slate-100 text-slate-500 hover:text-slate-800 flex items-center justify-center cursor-pointer transition-colors">
+                    <i class="fa-solid fa-xmark text-xs"></i>
+                </button>
+            </div>
+
+            <div class="p-2 space-y-1 text-xs">
+                <a href="{{ route('admin.atribut.index') }}" @click="mobileDrawer = false" class="px-3.5 py-2.5 rounded-2xl flex items-center gap-3 transition-colors {{ request()->routeIs('admin.atribut*') || request()->routeIs('admin.merk*') || request()->routeIs('admin.kategori*') || request()->routeIs('admin.warna*') ? 'bg-zinc-900/10 text-zinc-900 font-semibold' : 'text-slate-700 font-medium hover:bg-slate-100/80' }}">
+                    <i class="fa-solid fa-tags w-4 text-center text-xs {{ request()->routeIs('admin.atribut*') || request()->routeIs('admin.merk*') || request()->routeIs('admin.kategori*') || request()->routeIs('admin.warna*') ? 'text-zinc-900' : 'text-slate-400' }}"></i>
+                    <span>Kategori &amp; Merk</span>
+                </a>
+                <a href="{{ route('admin.user.index') }}" @click="mobileDrawer = false" class="px-3.5 py-2.5 rounded-2xl flex items-center gap-3 transition-colors {{ request()->routeIs('admin.owner.user*') || request()->routeIs('admin.user*') ? 'bg-zinc-900/10 text-zinc-900 font-semibold' : 'text-slate-700 font-medium hover:bg-slate-100/80' }}">
+                    <i class="fa-solid fa-users-gear w-4 text-center text-xs {{ request()->routeIs('admin.owner.user*') || request()->routeIs('admin.user*') ? 'text-zinc-900' : 'text-slate-400' }}"></i>
+                    <span>Karyawan</span>
+                </a>
+                <a href="{{ route('admin.activity-log.index') }}" @click="mobileDrawer = false" class="px-3.5 py-2.5 rounded-2xl flex items-center gap-3 transition-colors {{ request()->routeIs('admin.owner.activity-log*') || request()->routeIs('admin.activity-log*') ? 'bg-zinc-900/10 text-zinc-900 font-semibold' : 'text-slate-700 font-medium hover:bg-slate-100/80' }}">
+                    <i class="fa-solid fa-clock-rotate-left w-4 text-center text-xs {{ request()->routeIs('admin.owner.activity-log*') || request()->routeIs('admin.activity-log*') ? 'text-zinc-900' : 'text-slate-400' }}"></i>
+                    <span>Riwayat Aktivitas</span>
+                </a>
+                <a href="{{ route('admin.pengaturan') }}" @click="mobileDrawer = false" class="px-3.5 py-2.5 rounded-2xl flex items-center gap-3 transition-colors {{ request()->routeIs('admin.owner.pengaturan*') || request()->routeIs('admin.pengaturan*') ? 'bg-zinc-900/10 text-zinc-900 font-semibold' : 'text-slate-700 font-medium hover:bg-slate-100/80' }}">
+                    <i class="w-4 fa-solid fa-sliders text-center text-xs {{ request()->routeIs('admin.owner.pengaturan*') || request()->routeIs('admin.pengaturan*') ? 'text-zinc-900' : 'text-slate-400' }}"></i>
+                    <span>Pengaturan</span>
+                </a>
             </div>
         </div>
     </div>
+    @endif
 
-    {{-- Global Floating Notification ("Ngambang di Atas") --}}
+    {{-- Global Floating Notification (Apple Frosted Glass Pill) --}}
     @if(session('success'))
-        <div x-data="{ show: true }" 
-             x-show="show" 
-             x-init="setTimeout(() => show = false, 4000)"
-             x-transition:enter="transition ease-out duration-300"
-             x-transition:enter-start="opacity-0 -translate-y-8 scale-95"
+        <div x-data="{ show: true }"
+             x-show="show"
+             x-init="setTimeout(() => show = false, 3800)"
+             x-transition:enter="transition ease-out duration-200"
+             x-transition:enter-start="opacity-0 -translate-y-3 scale-95"
              x-transition:enter-end="opacity-100 translate-y-0 scale-100"
-             x-transition:leave="transition ease-in duration-200"
+             x-transition:leave="transition ease-in duration-150"
              x-transition:leave-start="opacity-100 translate-y-0 scale-100"
-             x-transition:leave-end="opacity-0 -translate-y-8 scale-95"
-             class="fixed top-16 left-1/2 -translate-x-1/2 z-[100] w-[92%] sm:w-auto sm:min-w-[340px] max-w-md px-4 py-3 bg-slate-900 text-white rounded-2xl shadow-2xl border border-slate-700/80 flex items-center justify-between gap-3 backdrop-blur-md">
-            <div class="flex items-center gap-2.5 min-w-0">
-                <div class="w-7 h-7 rounded-xl bg-emerald-500/20 text-emerald-400 flex items-center justify-center shrink-0 border border-emerald-500/30">
-                    <i class="fa-solid fa-check text-xs"></i>
-                </div>
-                <p class="text-xs sm:text-sm font-medium text-slate-100 truncate">
+             x-transition:leave-end="opacity-0 -translate-y-2 scale-95"
+             style="z-index: 9999;"
+             class="fixed top-16 inset-x-0 lg:left-64 flex justify-center px-4 pointer-events-none">
+            <div style="background-color: rgba(255, 255, 255, 0.78); -webkit-backdrop-filter: blur(28px) saturate(180%); backdrop-filter: blur(28px) saturate(180%); border: 1px solid rgba(15, 23, 42, 0.10); box-shadow: 0 12px 32px rgba(15, 23, 42, 0.14), inset 0 1px 0 rgba(255, 255, 255, 0.9);"
+                 class="pointer-events-auto rounded-full px-4 py-1.5 max-w-[92vw] sm:max-w-md">
+                <p class="text-xs font-semibold tracking-tight text-slate-900 truncate">
                     {{ session('success') }}
                 </p>
             </div>
-            <button type="button" @click="show = false" class="text-slate-400 hover:text-white p-1 rounded-lg transition-colors cursor-pointer shrink-0" aria-label="Tutup">
-                <i class="fa-solid fa-xmark text-xs"></i>
-            </button>
         </div>
     @endif
 
     @if(session('error'))
-        <div x-data="{ show: true }" 
-             x-show="show" 
-             x-init="setTimeout(() => show = false, 4500)"
-             x-transition:enter="transition ease-out duration-300"
-             x-transition:enter-start="opacity-0 -translate-y-8 scale-95"
+        <div x-data="{ show: true }"
+             x-show="show"
+             x-init="setTimeout(() => show = false, 4200)"
+             x-transition:enter="transition ease-out duration-200"
+             x-transition:enter-start="opacity-0 -translate-y-3 scale-95"
              x-transition:enter-end="opacity-100 translate-y-0 scale-100"
-             x-transition:leave="transition ease-in duration-200"
+             x-transition:leave="transition ease-in duration-150"
              x-transition:leave-start="opacity-100 translate-y-0 scale-100"
-             x-transition:leave-end="opacity-0 -translate-y-8 scale-95"
-             class="fixed top-16 left-1/2 -translate-x-1/2 z-[100] w-[92%] sm:w-auto sm:min-w-[340px] max-w-md px-4 py-3 bg-slate-900 text-white rounded-2xl shadow-2xl border border-slate-700/80 flex items-center justify-between gap-3 backdrop-blur-md">
-            <div class="flex items-center gap-2.5 min-w-0">
-                <div class="w-7 h-7 rounded-xl bg-rose-500/20 text-rose-400 flex items-center justify-center shrink-0 border border-rose-500/30">
-                    <i class="fa-solid fa-triangle-exclamation text-xs"></i>
-                </div>
-                <p class="text-xs sm:text-sm font-medium text-slate-100 truncate">
+             x-transition:leave-end="opacity-0 -translate-y-2 scale-95"
+             style="z-index: 9999;"
+             class="fixed top-16 inset-x-0 lg:left-64 flex justify-center px-4 pointer-events-none">
+            <div style="background-color: rgba(255, 255, 255, 0.78); -webkit-backdrop-filter: blur(28px) saturate(180%); backdrop-filter: blur(28px) saturate(180%); border: 1px solid rgba(225, 29, 72, 0.20); box-shadow: 0 12px 32px rgba(15, 23, 42, 0.14), inset 0 1px 0 rgba(255, 255, 255, 0.9);"
+                 class="pointer-events-auto rounded-full px-4 py-1.5 max-w-[92vw] sm:max-w-md">
+                <p class="text-xs font-semibold tracking-tight text-rose-700 truncate">
                     {{ session('error') }}
                 </p>
             </div>
-            <button type="button" @click="show = false" class="text-slate-400 hover:text-white p-1 rounded-lg transition-colors cursor-pointer shrink-0" aria-label="Tutup">
-                <i class="fa-solid fa-xmark text-xs"></i>
-            </button>
         </div>
     @endif
 

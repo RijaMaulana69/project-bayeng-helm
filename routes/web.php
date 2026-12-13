@@ -53,6 +53,7 @@ Route::prefix('pelanggan')->name('pelanggan.')->group(function () {
         Route::get('pesanan/{pesanan}', [\App\Http\Controllers\Pelanggan\PesananController::class, 'show'])->name('pesanan.show');
         Route::get('pesanan/{pesanan}/detail', [\App\Http\Controllers\Pelanggan\PesananController::class, 'show'])->name('pesanan.detail');
         Route::post('pesanan/{pesanan}/upload-bukti', [\App\Http\Controllers\Pelanggan\PesananController::class, 'uploadBukti'])->name('pesanan.upload-bukti');
+        Route::post('pesanan/{pesanan}/batal', [\App\Http\Controllers\Pelanggan\PesananController::class, 'cancel'])->name('pesanan.cancel');
     });
 });
 
@@ -75,33 +76,37 @@ Route::prefix('admin')->name('admin.')->group(function () {
         Route::get('profil', [\App\Http\Controllers\Admin\ProfilController::class, 'index'])->name('profil');
         Route::put('profil', [\App\Http\Controllers\Admin\ProfilController::class, 'update'])->name('profil.update');
 
-        // Manajemen Produk & Cek Stok (Karyawan & Owner: kelola produk & catat stok masuk)
-        Route::resource('produk', \App\Http\Controllers\Admin\ProdukController::class)->except(['show', 'destroy']);
-        Route::resource('stok', \App\Http\Controllers\Admin\StokController::class)->only(['index', 'store']);
+        // ============================================================
+        // KARYAWAN ONLY (Operasional Harian Gerai)
+        // ============================================================
+        Route::middleware('role:karyawan')->group(function () {
+            // Cek & Restok Stok Rak (Khusus Karyawan)
+            Route::resource('stok', \App\Http\Controllers\Admin\StokController::class)->only(['index', 'store']);
 
-        // Manajemen Pesanan Online & Kasir Gerai (Karyawan + Owner)
-        Route::get('pesanan', [\App\Http\Controllers\Admin\PesananController::class, 'index'])->name('pesanan.index');
-        Route::get('pesanan/{pesanan}', [\App\Http\Controllers\Admin\PesananController::class, 'show'])->name('pesanan.show');
-        Route::put('pesanan/{pesanan}/status', [\App\Http\Controllers\Admin\PesananController::class, 'updateStatus'])->name('pesanan.update-status');
+            // Manajemen Pesanan Online & Kasir Gerai
+            Route::get('pesanan', [\App\Http\Controllers\Admin\PesananController::class, 'index'])->name('pesanan.index');
+            Route::get('pesanan/{pesanan}', [\App\Http\Controllers\Admin\PesananController::class, 'show'])->name('pesanan.show');
+            Route::put('pesanan/{pesanan}/status', [\App\Http\Controllers\Admin\PesananController::class, 'updateStatus'])->name('pesanan.update-status');
 
-        // Riwayat & Buku Kasir Karyawan (Hari ini & Bulan ini)
-        Route::get('riwayat-kasir', [\App\Http\Controllers\Admin\KaryawanRiwayatController::class, 'index'])->name('karyawan.riwayat');
+            // Riwayat & Buku Kasir Karyawan (Hari ini & Bulan ini)
+            Route::get('riwayat-kasir', [\App\Http\Controllers\Admin\KaryawanRiwayatController::class, 'index'])->name('karyawan.riwayat');
 
-        // Chat Pelanggan (Karyawan & Owner)
-        Route::get('chat', fn () => view('admin.chat.index'))->name('chat.index');
-        Route::get('chat-redirect', fn () => redirect()->route('admin.chat.index'))->name('chat');
+            // Chat Pelanggan (Khusus Karyawan Gerai)
+            Route::get('chat', fn () => view('admin.chat.index'))->name('chat.index');
+            Route::get('chat-redirect', fn () => redirect()->route('admin.chat.index'))->name('chat');
 
-        // Validasi Pickup (kasir scan/input kode)
-        Route::get('pickup', [\App\Http\Controllers\Admin\PickupController::class, 'index'])->name('pickup.index');
-        Route::match(['get', 'post'], 'pickup/validasi', [\App\Http\Controllers\Admin\PickupController::class, 'validasi'])->name('pickup.validasi');
-        Route::post('pickup/{pesanan}/serahkan', [\App\Http\Controllers\Admin\PickupController::class, 'serahkan'])->name('pickup.serahkan');
+            // Validasi Pickup (kasir scan/input kode)
+            Route::get('pickup', [\App\Http\Controllers\Admin\PickupController::class, 'index'])->name('pickup.index');
+            Route::match(['get', 'post'], 'pickup/validasi', [\App\Http\Controllers\Admin\PickupController::class, 'validasi'])->name('pickup.validasi');
+            Route::post('pickup/{pesanan}/serahkan', [\App\Http\Controllers\Admin\PickupController::class, 'serahkan'])->name('pickup.serahkan');
+        });
 
         // ============================================================
         // OWNER ONLY
         // ============================================================
         Route::middleware('role:owner')->group(function () {
-            // Hapus Produk Helm (Owner Only)
-            Route::delete('produk/{produk}', [\App\Http\Controllers\Admin\ProdukController::class, 'destroy'])->name('produk.destroy');
+            // Manajemen Produk, Harga Jual & HPP (Owner Only)
+            Route::resource('produk', \App\Http\Controllers\Admin\ProdukController::class)->except(['show']);
 
             // Master Atribut & Taksonomi Produk (Owner Only)
             Route::get('atribut', [\App\Http\Controllers\Admin\AtributController::class, 'index'])->name('atribut.index');

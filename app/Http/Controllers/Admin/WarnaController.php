@@ -18,32 +18,38 @@ class WarnaController extends Controller
 
     public function store(Request $request)
     {
-        $request->validate([
+        $validated = $request->validate([
             'nama_warna'      => 'required|string|max:100',
-            'kode_hex'        => 'required|string|max:10',
+            'kode_hex'        => ['required', 'string', 'max:10', 'regex:/^#?[A-Fa-f0-9]{6}$/'],
             'jenis_finishing' => 'required|in:glossy,doff,metallic,carbon,graphic',
+        ], [
+            'nama_warna.required'      => 'Nama warna wajib diisi.',
+            'kode_hex.required'        => 'Kode warna wajib diisi.',
+            'kode_hex.regex'           => 'Format kode warna harus HEX 6 digit (contoh: #1E293B).',
+            'jenis_finishing.required' => 'Finishing wajib dipilih.',
         ]);
 
-        $exists = Warna::whereRaw('LOWER(nama_warna) = ?', [strtolower(trim($request->nama_warna))])->exists();
+        $namaWarna = trim($validated['nama_warna']);
+        $exists = Warna::whereRaw('LOWER(nama_warna) = ?', [strtolower($namaWarna)])->exists();
 
         if ($exists) {
             return redirect()->route('admin.atribut.index', ['tab' => 'warna'])
                 ->with('error', 'Warna dengan nama tersebut sudah ada.');
         }
 
-        $hex = strtoupper(trim($request->kode_hex));
+        $hex = strtoupper(trim($validated['kode_hex']));
         if (!str_starts_with($hex, '#')) {
             $hex = '#' . $hex;
         }
 
         $warna = Warna::create([
-            'nama_warna'      => trim($request->nama_warna),
+            'nama_warna'      => $namaWarna,
             'kode_hex'        => $hex,
-            'jenis_finishing' => $request->jenis_finishing,
+            'jenis_finishing' => $validated['jenis_finishing'],
         ]);
 
         $user = Auth::guard('web')->user();
-        ActivityLog::log('create_warna', 'Menambahkan palet warna: ' . $warna->nama_warna, 'user', $user->id_user, $user->username);
+        ActivityLog::log('create_warna', 'Menambahkan warna: ' . $warna->nama_warna, 'user', $user->id_user, $user->username);
 
         return redirect()->route('admin.atribut.index', ['tab' => 'warna'])
             ->with('success', "Warna {$warna->nama_warna} berhasil ditambahkan.");
@@ -51,15 +57,21 @@ class WarnaController extends Controller
 
     public function update(Request $request, $id)
     {
-        $request->validate([
+        $validated = $request->validate([
             'nama_warna'      => 'required|string|max:100',
-            'kode_hex'        => 'required|string|max:10',
+            'kode_hex'        => ['required', 'string', 'max:10', 'regex:/^#?[A-Fa-f0-9]{6}$/'],
             'jenis_finishing' => 'required|in:glossy,doff,metallic,carbon,graphic',
+        ], [
+            'nama_warna.required'      => 'Nama warna wajib diisi.',
+            'kode_hex.required'        => 'Kode warna wajib diisi.',
+            'kode_hex.regex'           => 'Format kode warna harus HEX 6 digit (contoh: #1E293B).',
+            'jenis_finishing.required' => 'Finishing wajib dipilih.',
         ]);
 
         $warna = Warna::findOrFail($id);
+        $newName = trim($validated['nama_warna']);
 
-        $exists = Warna::whereRaw('LOWER(nama_warna) = ?', [strtolower(trim($request->nama_warna))])
+        $exists = Warna::whereRaw('LOWER(nama_warna) = ?', [strtolower($newName)])
             ->where('id_warna', '!=', $id)
             ->exists();
 
@@ -68,13 +80,12 @@ class WarnaController extends Controller
                 ->with('error', 'Nama warna tersebut sudah digunakan.');
         }
 
-        $hex = strtoupper(trim($request->kode_hex));
+        $hex = strtoupper(trim($validated['kode_hex']));
         if (!str_starts_with($hex, '#')) {
             $hex = '#' . $hex;
         }
 
         $oldName = $warna->nama_warna;
-        $newName = trim($request->nama_warna);
 
         // Jika nama warna berubah, sinkronkan juga tabel varian_helm yang mereferensikannya
         if ($oldName !== $newName) {
@@ -84,14 +95,14 @@ class WarnaController extends Controller
         $warna->update([
             'nama_warna'      => $newName,
             'kode_hex'        => $hex,
-            'jenis_finishing' => $request->jenis_finishing,
+            'jenis_finishing' => $validated['jenis_finishing'],
         ]);
 
         $user = Auth::guard('web')->user();
         ActivityLog::log('update_warna', "Mengubah warna: {$oldName} -> {$newName}", 'user', $user->id_user, $user->username);
 
         return redirect()->route('admin.atribut.index', ['tab' => 'warna'])
-            ->with('success', "Warna {$newName} berhasil diperbarui.");
+            ->with('success', "Warna {$newName} berhasil disimpan.");
     }
 
     public function destroy($id)

@@ -19,18 +19,19 @@ if (!function_exists('generate_order_number')) {
     function generate_order_number(): string
     {
         $date = date('Ymd');
-        $last = \App\Models\Pesanan::where('no_pesanan', 'like', "ORD-{$date}%")
+        $last = \App\Models\Pesanan::where('no_pesanan', 'like', "ORD-{$date}-%")
+            ->lockForUpdate()
             ->orderBy('no_pesanan', 'desc')
             ->value('no_pesanan');
 
-        if ($last) {
-            $lastNum = (int) substr($last, -4);
-            $nextNum = str_pad($lastNum + 1, 4, '0', STR_PAD_LEFT);
-        } else {
-            $nextNum = '0001';
-        }
+        $seq = $last ? ((int) substr($last, -4)) + 1 : 1;
 
-        return "ORD-{$date}-{$nextNum}";
+        do {
+            $candidate = sprintf('ORD-%s-%04d', $date, $seq);
+            $seq++;
+        } while (\App\Models\Pesanan::where('no_pesanan', $candidate)->exists());
+
+        return $candidate;
     }
 }
 
@@ -42,7 +43,7 @@ if (!function_exists('generate_pickup_code')) {
     {
         do {
             $code = 'PKP-' . strtoupper(substr(bin2hex(random_bytes(3)), 0, 6));
-        } while (\App\Models\Pesanan::where('kode_pickup', $code)->whereIn('status', ['pending', 'unpaid_pickup', 'paid', 'processing', 'ready'])->exists());
+        } while (\App\Models\Pesanan::where('kode_pickup', $code)->exists());
 
         return $code;
     }

@@ -125,17 +125,20 @@ class Pesanan extends Model
 
         // 1. Initial Milestone: Pesanan Dibuat
         $createdDesc = match ($this->metode_bayar) {
-            'tunai'    => 'Pesanan berhasil dibuat dengan opsi Bayar di Gerai.',
-            'transfer' => 'Pesanan berhasil dibuat. Menunggu konfirmasi pembayaran transfer.',
-            'qris'     => 'Pesanan berhasil dibuat. Menunggu scan pembayaran QRIS.',
-            default    => 'Pesanan berhasil dibuat oleh pembeli.',
+            'tunai', 'bayar_di_toko' => 'Bayar di kasir saat ambil.',
+            'transfer' => 'Menunggu pembayaran transfer.',
+            'qris'     => 'Menunggu pembayaran QRIS.',
+            default    => null,
         };
+        $createdWib = $createdTime ? $createdTime->copy()->timezone('Asia/Jakarta') : null;
 
         $events[] = [
             'status'     => 'created',
-            'title'      => 'Pesanan Dibuat',
+            'title'      => 'Pesanan dibuat',
             'desc'       => $createdDesc,
-            'time'       => $createdTime ? $createdTime->format('d M Y, H:i') : '-',
+            'time'       => $createdWib ? $createdWib->format('d M Y, H:i') : '-',
+            'clock'      => $createdWib ? $createdWib->format('H:i') : '-',
+            'date'       => $createdWib ? $createdWib->translatedFormat('d M') : '-',
             'created_at' => $createdTime,
         ];
 
@@ -152,50 +155,55 @@ class Pesanan extends Model
             $eventData = match ($log->status_ke) {
                 'unpaid_pickup' => [
                     'status' => 'unpaid_pickup',
-                    'title'  => 'Menunggu Pengambilan di Gerai',
-                    'desc'   => $isCustomNote ? $log->catatan : "Pesanan siap diambil. Tunjukkan Kode Pickup {$this->kode_pickup} ke kasir saat pengambilan barang.",
+                    'title'  => 'Siap diambil',
+                    'desc'   => $isCustomNote ? $log->catatan : ($this->kode_pickup ? "Bayar di kasir · Kode: {$this->kode_pickup}" : 'Bayar di kasir saat pengambilan.'),
                 ],
                 'pending' => [
                     'status' => 'pending',
-                    'title'  => 'Menunggu Pembayaran',
-                    'desc'   => $isCustomNote ? $log->catatan : 'Selesaikan pembayaran ' . format_rupiah($this->grand_total) . ' dan unggah bukti transfer.',
+                    'title'  => $log->status_dari === 'pending' ? 'Bukti bayar dikirim' : 'Menunggu pembayaran',
+                    'desc'   => $isCustomNote ? $log->catatan : ($log->status_dari === 'pending' ? 'Menunggu pengecekan kasir.' : 'Total ' . format_rupiah($this->grand_total)),
                 ],
                 'paid' => [
                     'status' => 'paid',
-                    'title'  => 'Pembayaran Diverifikasi',
-                    'desc'   => $isCustomNote ? $log->catatan : 'Bukti pembayaran telah diterima dan diverifikasi oleh kasir gerai.',
+                    'title'  => 'Pembayaran diterima',
+                    'desc'   => $isCustomNote ? $log->catatan : null,
                 ],
                 'processing' => [
                     'status' => 'processing',
-                    'title'  => 'Pesanan Sedang Disiapkan',
-                    'desc'   => $isCustomNote ? $log->catatan : 'Staf toko sedang menyiapkan dan memeriksa kondisi helm pesanan.',
+                    'title'  => 'Pesanan disiapkan',
+                    'desc'   => $isCustomNote ? $log->catatan : null,
                 ],
                 'ready' => [
                     'status' => 'ready',
-                    'title'  => 'Siap Diambil di Gerai',
-                    'desc'   => $isCustomNote ? $log->catatan : "Helm sudah siap di Gerai Bayeng Putra Helm Kuningan. Tunjukkan Kode Pickup {$this->kode_pickup} ke kasir.",
+                    'title'  => 'Siap diambil di toko',
+                    'desc'   => $isCustomNote ? $log->catatan : ($this->kode_pickup ? "Kode pickup: {$this->kode_pickup}" : null),
                 ],
                 'completed' => [
                     'status' => 'completed',
-                    'title'  => 'Pesanan Selesai',
-                    'desc'   => $isCustomNote ? $log->catatan : 'Helm telah berhasil diambil di gerai. Terima kasih telah berbelanja!',
+                    'title'  => 'Pesanan selesai',
+                    'desc'   => $isCustomNote ? $log->catatan : 'Helm telah diambil di toko.',
                 ],
                 'cancelled' => [
                     'status' => 'cancelled',
-                    'title'  => 'Pesanan Dibatalkan',
-                    'desc'   => $isCustomNote ? $log->catatan : 'Pesanan telah dibatalkan.',
+                    'title'  => 'Pesanan dibatalkan',
+                    'desc'   => $isCustomNote ? $log->catatan : null,
                 ],
                 default => null,
             };
 
             if ($eventData) {
-                // If it's a pending status right at checkout creation, enrich the created event instead of duplicating
-                if ($eventData['status'] === 'pending' && $log->status_dari === '-') {
-                    $events[0]['desc'] = 'Pesanan dibuat. Menunggu penyelesaian pembayaran sebesar ' . format_rupiah($this->grand_total);
+                // Jangan gandakan log awal checkout (status_dari = '-') dengan milestone "Pesanan dibuat"
+                if ($log->status_dari === '-' && in_array($eventData['status'], ['pending', 'unpaid_pickup'], true)) {
+                    if ($eventData['status'] === 'pending') {
+                        $events[0]['desc'] = 'Total ' . format_rupiah($this->grand_total);
+                    }
                     continue;
                 }
 
-                $eventData['time'] = $log->created_at ? $log->created_at->format('d M Y, H:i') : '-';
+                $logWib = $log->created_at ? $log->created_at->copy()->timezone('Asia/Jakarta') : null;
+                $eventData['time'] = $logWib ? $logWib->format('d M Y, H:i') : '-';
+                $eventData['clock'] = $logWib ? $logWib->format('H:i') : '-';
+                $eventData['date'] = $logWib ? $logWib->translatedFormat('d M') : '-';
                 $eventData['created_at'] = $log->created_at;
                 $events[] = $eventData;
             }
@@ -207,40 +215,43 @@ class Pesanan extends Model
             $fallback = match ($this->status) {
                 'unpaid_pickup' => [
                     'status' => 'unpaid_pickup',
-                    'title'  => 'Menunggu Pengambilan di Gerai',
-                    'desc'   => "Pesanan siap diambil. Tunjukkan Kode Pickup {$this->kode_pickup} ke kasir saat pengambilan barang.",
+                    'title'  => 'Siap diambil',
+                    'desc'   => $this->kode_pickup ? "Bayar di kasir · Kode: {$this->kode_pickup}" : 'Bayar di kasir saat pengambilan.',
                 ],
                 'ready' => [
                     'status' => 'ready',
-                    'title'  => 'Siap Diambil di Gerai',
-                    'desc'   => "Helm sudah siap di Gerai Bayeng Putra Helm. Tunjukkan Kode Pickup {$this->kode_pickup} ke kasir.",
+                    'title'  => 'Siap diambil di toko',
+                    'desc'   => $this->kode_pickup ? "Kode pickup: {$this->kode_pickup}" : null,
                 ],
                 'processing' => [
                     'status' => 'processing',
-                    'title'  => 'Pesanan Sedang Disiapkan',
-                    'desc'   => 'Staf toko sedang menyiapkan helm pesanan.',
+                    'title'  => 'Pesanan disiapkan',
+                    'desc'   => null,
                 ],
                 'paid' => [
                     'status' => 'paid',
-                    'title'  => 'Pembayaran Diverifikasi',
-                    'desc'   => 'Pembayaran telah diverifikasi oleh kasir gerai.',
+                    'title'  => 'Pembayaran diterima',
+                    'desc'   => null,
                 ],
                 'completed' => [
                     'status' => 'completed',
-                    'title'  => 'Pesanan Selesai',
-                    'desc'   => 'Helm telah berhasil diambil di gerai.',
+                    'title'  => 'Pesanan selesai',
+                    'desc'   => 'Helm telah diambil di toko.',
                 ],
                 'cancelled' => [
                     'status' => 'cancelled',
-                    'title'  => 'Pesanan Dibatalkan',
-                    'desc'   => 'Pesanan telah dibatalkan.',
+                    'title'  => 'Pesanan dibatalkan',
+                    'desc'   => null,
                 ],
                 default => null,
             };
 
             if ($fallback) {
                 $fallbackTime = $this->updated_at ?: $this->created_at;
-                $fallback['time'] = $fallbackTime ? $fallbackTime->format('d M Y, H:i') : '-';
+                $fbWib = $fallbackTime ? $fallbackTime->copy()->timezone('Asia/Jakarta') : null;
+                $fallback['time'] = $fbWib ? $fbWib->format('d M Y, H:i') : '-';
+                $fallback['clock'] = $fbWib ? $fbWib->format('H:i') : '-';
+                $fallback['date'] = $fbWib ? $fbWib->translatedFormat('d M') : '-';
                 $fallback['created_at'] = $fallbackTime;
                 $events[] = $fallback;
             }

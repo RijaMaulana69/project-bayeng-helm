@@ -13,8 +13,11 @@ class AtributController extends Controller
 {
     public function index(Request $request)
     {
-        $tab = $request->get('tab', 'merk'); // 'merk', 'kategori', 'warna'
-        $search = $request->filled('search') ? trim($request->search) : null;
+        $tab = $request->get('tab', 'merk');
+        if (!in_array($tab, ['merk', 'kategori', 'warna'], true)) {
+            $tab = 'merk';
+        }
+        $search = $request->filled('search') ? trim((string) $request->search) : null;
 
         // Metrik Utama
         $totalMerk     = Merk::count();
@@ -32,16 +35,20 @@ class AtributController extends Controller
         // 2. Data Kategori
         $kategoriQuery = Kategori::withCount('helms')->orderBy('nama_kategori', 'asc');
         if ($search && $tab === 'kategori') {
-            $kategoriQuery->where('nama_kategori', 'like', "%{$search}%")
-                          ->orWhere('deskripsi', 'like', "%{$search}%");
+            $kategoriQuery->where(function ($q) use ($search) {
+                $q->where('nama_kategori', 'like', "%{$search}%")
+                  ->orWhere('deskripsi', 'like', "%{$search}%");
+            });
         }
         $kategoris = $kategoriQuery->get();
 
         // 3. Data Warna
         $warnaQuery = Warna::orderBy('nama_warna', 'asc');
         if ($search && $tab === 'warna') {
-            $warnaQuery->where('nama_warna', 'like', "%{$search}%")
-                       ->orWhere('jenis_finishing', 'like', "%{$search}%");
+            $warnaQuery->where(function ($q) use ($search) {
+                $q->where('nama_warna', 'like', "%{$search}%")
+                  ->orWhere('jenis_finishing', 'like', "%{$search}%");
+            });
         }
         $warnas = $warnaQuery->get();
 

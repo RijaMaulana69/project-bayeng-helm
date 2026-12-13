@@ -1,17 +1,48 @@
 @php
-    $totalPesanan = $total_pesanan ?? (int) array_sum(array_column($report_data, 'total_pesanan'));
-    $totalOmzet = $total_omzet ?? (float) array_sum(array_column($report_data, 'total_omzet'));
-    $avgOmzet = $avg_omzet ?? ($totalPesanan > 0 ? (float) ($totalOmzet / $totalPesanan) : 0);
-    $bestPeriod = $best_period ?? collect($report_data)->sortByDesc('total_omzet')->first();
-    $toko = $pengaturan ?? \App\Models\Toko::first();
-    $currentUser = $user ?? auth()->user();
-    $tanggalCetak = $tanggal_cetak ?? (now()->translatedFormat('d F Y, H:i') . ' WIB');
-    $nomorDokumen = $nomor_dokumen ?? ('BPH-LPJ/' . ($tahun ?? date('Y')) . '/' . str_pad(now()->month, 2, '0', STR_PAD_LEFT) . '/' . str_pad($currentUser->id_user ?? 1, 3, '0', STR_PAD_LEFT));
+    $toko          = $pengaturan ?? \App\Models\Toko::first();
+    $currentUser   = $user ?? auth()->user();
+    $tanggalCetak  = $tanggal_cetak ?? (now()->translatedFormat('d M Y, H:i') . ' WIB');
+    $printerName   = $currentUser->nama_lengkap ?? $currentUser->username ?? ($toko->nama_toko ?? 'Admin');
+
+    $sum           = $summary ?? [];
+    $monthlyGroups = collect($monthly_groups ?? []);
+    $totalPesanan  = (int) ($total_pesanan ?? ($sum['total_pesanan'] ?? 0));
+    $totalUnit     = (int) ($total_unit ?? ($sum['total_unit'] ?? 0));
+    $totalOmzet    = (float) ($total_omzet ?? ($sum['total_omzet'] ?? 0));
+    $totalModal    = (float) ($total_modal ?? ($sum['total_modal'] ?? 0));
+    $totalLaba     = (float) ($total_laba ?? ($sum['total_laba'] ?? 0));
+    $marginPersen  = (float) ($sum['margin_persen'] ?? ($totalOmzet > 0 ? round(($totalLaba / $totalOmzet) * 100, 1) : 0));
+    $aov           = (float) ($sum['aov'] ?? ($totalPesanan > 0 ? $totalOmzet / $totalPesanan : 0));
+    $totalTunai    = (float) ($total_tunai ?? ($sum['tunai_total'] ?? 0));
+    $totalQris     = (float) ($total_qris ?? ($sum['qris_total'] ?? 0));
+    $totalTransfer = (float) ($total_transfer ?? ($sum['transfer_total'] ?? 0));
+    $totalLainnya  = (float) ($total_lainnya ?? ($sum['lainnya_total'] ?? 0));
+    $unpricedCount = (int) ($sum['unpriced_produk_count'] ?? 0);
+    $labaPrefix    = $totalLaba < 0 ? '-' : ($totalLaba > 0 ? '+' : '');
+    $labaColor     = $totalLaba < 0 ? '#e11d48' : ($totalLaba > 0 ? '#059669' : '#0f172a');
 
     if (empty($logo_base64)) {
-        $logoPath = public_path('assets/logo.png');
-        if (file_exists($logoPath)) {
-            $logo_base64 = 'data:image/png;base64,' . base64_encode(file_get_contents($logoPath));
+        $logoCandidates = [];
+        if ($toko && !empty($toko->logo)) {
+            $logoCandidates[] = public_path($toko->logo);
+            $logoCandidates[] = public_path('assets/' . $toko->logo);
+            $logoCandidates[] = public_path('uploads/toko/' . $toko->logo);
+            $logoCandidates[] = public_path('storage/' . $toko->logo);
+        }
+        $logoCandidates[] = public_path('assets/logo.png');
+
+        foreach ($logoCandidates as $logoPath) {
+            if ($logoPath && is_file($logoPath)) {
+                $ext = strtolower(pathinfo($logoPath, PATHINFO_EXTENSION));
+                $mime = match ($ext) {
+                    'jpg', 'jpeg' => 'image/jpeg',
+                    'webp'        => 'image/webp',
+                    'gif'         => 'image/gif',
+                    default       => 'image/png',
+                };
+                $logo_base64 = 'data:' . $mime . ';base64,' . base64_encode(file_get_contents($logoPath));
+                break;
+            }
         }
     }
 @endphp
@@ -22,7 +53,7 @@
     <title>Laporan Penjualan - {{ $toko->nama_toko ?? 'Bayeng Putra Helm' }}</title>
     <style>
         @page {
-            margin: 12mm 14mm 14mm 14mm;
+            margin: 13mm 14mm 13mm 14mm;
         }
 
         * {
@@ -32,264 +63,266 @@
         }
 
         body {
-            font-family: 'DejaVu Sans', sans-serif;
-            font-size: 9.5pt;
+            font-family: Helvetica, 'DejaVu Sans', sans-serif;
+            font-size: 8.2pt;
             color: #1e293b;
             line-height: 1.4;
         }
 
-        /* Kop Surat Toko */
-        .kop-table {
-            width: 100%;
-            border-collapse: collapse;
-            margin-bottom: 6px;
-        }
-
-        .kop-logo {
-            width: 65px;
-            vertical-align: middle;
-            text-align: center;
-        }
-
-        .kop-logo img {
-            max-width: 58px;
-            max-height: 58px;
-        }
-
-        .kop-info {
-            vertical-align: middle;
-            padding-left: 14px;
-        }
-
-        .kop-title {
-            font-size: 15pt;
-            font-weight: bold;
-            color: #0f172a;
-            letter-spacing: 0.5px;
-            margin-bottom: 2px;
-        }
-
-        .kop-sub {
-            font-size: 9pt;
-            color: #475569;
-            margin-bottom: 2px;
-        }
-
-        .kop-address {
-            font-size: 8.5pt;
-            color: #64748b;
-        }
-
-        /* Garis Pemisah Resmi Kop Surat */
-        .kop-divider {
-            border-top: 2px solid #0f172a;
-            border-bottom: 0.75px solid #0f172a;
-            height: 2px;
+        /* Kop Dokumen */
+        .header-wrap {
+            padding-bottom: 10px;
             margin-bottom: 14px;
+            border-bottom: 1px solid #cbd5e1;
         }
 
-        /* Header Judul & Metadata Dokumen */
-        .doc-header-table {
+        .header-table {
             width: 100%;
             border-collapse: collapse;
-            margin-bottom: 12px;
         }
 
-        .doc-title-cell {
-            vertical-align: top;
-        }
-
-        .doc-main-title {
-            font-size: 12.5pt;
-            font-weight: bold;
-            color: #0f172a;
-            text-transform: uppercase;
-            letter-spacing: 0.5px;
-            margin-bottom: 2px;
-        }
-
-        .doc-periode-badge {
-            font-size: 9pt;
-            color: #334155;
-            font-weight: 500;
-        }
-
-        .doc-meta-cell {
-            vertical-align: top;
-            text-align: right;
-        }
-
-        .meta-table {
-            float: right;
+        .brand-table {
             border-collapse: collapse;
-            font-size: 8pt;
-            color: #475569;
         }
 
-        .meta-table td {
-            padding: 1.5px 4px;
+        .brand-logo {
+            width: 34px;
+            vertical-align: middle;
         }
 
-        .meta-label {
-            color: #64748b;
-            text-align: right;
-        }
-
-        .meta-val {
-            font-weight: 600;
-            color: #0f172a;
-            text-align: left;
-        }
-
-        /* Ringkasan Eksekutif (KPI Strip) */
-        .kpi-table {
-            width: 100%;
-            border-collapse: separate;
-            border-spacing: 6px;
-            margin-bottom: 14px;
-            margin-left: -6px;
-            margin-right: -6px;
-        }
-
-        .kpi-card {
-            background-color: #f8fafc;
-            border: 1px solid #e2e8f0;
+        .brand-logo img {
+            max-width: 32px;
+            max-height: 32px;
+            display: block;
             border-radius: 4px;
-            padding: 8px 10px;
-            vertical-align: top;
-            width: 25%;
         }
 
-        .kpi-label {
-            font-size: 7.5pt;
-            text-transform: uppercase;
-            letter-spacing: 0.4px;
-            color: #64748b;
-            font-weight: 600;
-            margin-bottom: 4px;
+        .brand-info {
+            vertical-align: middle;
+            padding-left: 9px;
         }
 
-        .kpi-value {
-            font-size: 11pt;
+        .brand-name {
+            font-size: 11.5pt;
             font-weight: bold;
             color: #0f172a;
         }
 
-        .kpi-sub {
-            font-size: 7.5pt;
-            color: #94a3b8;
-            margin-top: 2px;
+        .brand-contact {
+            font-size: 7.4pt;
+            color: #64748b;
+            margin-top: 1px;
         }
 
-        /* Tabel Rincian Data */
-        .data-table {
-            width: 100%;
-            border-collapse: collapse;
+        .header-right {
+            vertical-align: middle;
+            text-align: right;
+        }
+
+        .doc-title {
+            font-size: 12pt;
+            font-weight: bold;
+            color: #0f172a;
+        }
+
+        .doc-period {
+            font-size: 8.2pt;
+            color: #64748b;
+            margin-top: 1px;
+        }
+
+        /* Ringkasan Tabel Bersih */
+        .summary-wrap {
             margin-bottom: 16px;
         }
 
-        .data-table th {
-            background-color: #0f172a;
-            color: #ffffff;
-            font-size: 8pt;
-            font-weight: 600;
-            text-transform: uppercase;
-            letter-spacing: 0.5px;
-            padding: 7px 8px;
-            border: 1px solid #0f172a;
-        }
-
-        .data-table td {
-            padding: 6px 8px;
-            font-size: 8.5pt;
-            border: 1px solid #e2e8f0;
-            color: #334155;
-        }
-
-        .data-table tr.even {
-            background-color: #f8fafc;
-        }
-
-        .text-center { text-align: center; }
-        .text-right { text-align: right; }
-        .text-left { text-align: left; }
-        .font-semibold { font-weight: 600; }
-
-        .total-row td {
-            background-color: #f1f5f9;
-            font-weight: bold;
-            color: #0f172a;
-            border-top: 2px solid #0f172a;
-            border-bottom: 2px solid #0f172a;
-            font-size: 9pt;
-        }
-
-        /* Lembar Pengesahan & Catatan */
-        .closing-table {
+        .summary-table {
             width: 100%;
             border-collapse: collapse;
-            margin-top: 10px;
+            border-top: 1px solid #e2e8f0;
+            border-bottom: 1px solid #e2e8f0;
         }
 
-        .closing-notes {
-            width: 58%;
+        .summary-table td {
+            width: 25%;
+            padding: 9px 8px;
             vertical-align: top;
-            padding-right: 20px;
+            border-right: 1px solid #f1f5f9;
         }
 
-        .closing-notes-title {
-            font-size: 8pt;
+        .summary-table td:first-child {
+            padding-left: 0;
+        }
+
+        .summary-table td:last-child {
+            padding-right: 0;
+            border-right: none;
+        }
+
+        .sum-label {
+            font-size: 7.4pt;
+            color: #64748b;
+        }
+
+        .sum-val {
+            font-size: 11pt;
             font-weight: bold;
-            color: #334155;
-            margin-bottom: 4px;
-            text-transform: uppercase;
-            letter-spacing: 0.4px;
+            color: #0f172a;
+            margin-top: 2px;
+            white-space: nowrap;
         }
 
-        .closing-notes ol {
+        .sum-sub {
+            font-size: 7.2pt;
+            color: #64748b;
+            margin-top: 2px;
+        }
+
+        .pay-line {
+            margin-top: 6px;
             font-size: 7.5pt;
             color: #64748b;
-            padding-left: 14px;
-            line-height: 1.45;
         }
 
-        .closing-sign {
-            width: 42%;
+        .pay-line strong {
+            color: #334155;
+            font-weight: bold;
+        }
+
+        /* Blok Bulanan */
+        .month-block {
+            margin-bottom: 16px;
+        }
+
+        .month-head {
+            width: 100%;
+            border-collapse: collapse;
+            margin-bottom: 5px;
+        }
+
+        .month-title {
+            font-size: 9.5pt;
+            font-weight: bold;
+            color: #0f172a;
+        }
+
+        .month-count {
+            font-size: 7.8pt;
+            color: #64748b;
+            text-align: right;
+        }
+
+        /* Tabel Transaksi Tabular Clean */
+        .tx-table {
+            width: 100%;
+            border-collapse: collapse;
+        }
+
+        .tx-table thead {
+            display: table-header-group;
+        }
+
+        .tx-table tr {
+            page-break-inside: avoid;
+        }
+
+        .tx-table th {
+            padding: 6px 5px;
+            font-size: 7.5pt;
+            font-weight: bold;
+            color: #475569;
+            background-color: #f8fafc;
+            border-top: 1px solid #e2e8f0;
+            border-bottom: 1px solid #94a3b8;
+            white-space: nowrap;
+        }
+
+        .tx-table th:first-child,
+        .tx-table td:first-child {
+            padding-left: 4px;
+        }
+
+        .tx-table th:last-child,
+        .tx-table td:last-child {
+            padding-right: 4px;
+        }
+
+        .tx-table td {
+            padding: 6.5px 5px;
+            font-size: 7.8pt;
+            border-bottom: 1px solid #f1f5f9;
+            color: #334155;
             vertical-align: top;
+        }
+
+        .tx-main {
+            font-weight: bold;
+            color: #0f172a;
+            font-size: 7.8pt;
+        }
+
+        .tx-sub {
+            font-size: 7pt;
+            color: #64748b;
+            margin-top: 1.5px;
+        }
+
+        .tx-item {
+            font-size: 7.5pt;
+            color: #334155;
+            margin-bottom: 1.5px;
+        }
+
+        .tx-item:last-child {
+            margin-bottom: 0;
+        }
+
+        .subtotal-row td {
+            padding: 7px 5px;
+            font-size: 7.9pt;
+            font-weight: bold;
+            color: #0f172a;
+            background-color: #f8fafc;
+            border-top: 1px solid #cbd5e1;
+            border-bottom: 1px solid #cbd5e1;
+        }
+
+        .grand-table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 4px;
+            border-top: 1.5px solid #0f172a;
+            border-bottom: 1px solid #cbd5e1;
+        }
+
+        .grand-table td {
+            padding: 8px 5px;
+            font-size: 8.2pt;
+            font-weight: bold;
+            color: #0f172a;
+        }
+
+        .empty-box {
+            padding: 24px 16px;
             text-align: center;
-        }
-
-        .sign-city-date {
-            font-size: 8.5pt;
-            color: #334155;
-            margin-bottom: 2px;
-        }
-
-        .sign-role {
-            font-size: 8.5pt;
-            font-weight: 600;
-            color: #0f172a;
-            margin-bottom: 48px;
-        }
-
-        .sign-name {
-            font-size: 9pt;
-            font-weight: bold;
-            color: #0f172a;
-            text-decoration: underline;
-        }
-
-        .sign-meta {
-            font-size: 7.5pt;
             color: #64748b;
+            border: 1px solid #e2e8f0;
+            border-radius: 4px;
+            font-size: 8.2pt;
         }
 
-        /* Dokumen Footer */
+        .text-left { text-align: left; }
+        .text-right { text-align: right; }
+        .nowrap { white-space: nowrap; }
+        .text-pos { color: #059669; font-weight: bold; }
+        .text-neg { color: #e11d48; font-weight: bold; }
+        .text-muted { color: #64748b; }
+
         .doc-footer {
-            margin-top: 18px;
-            padding-top: 6px;
-            border-top: 0.5px solid #cbd5e1;
-            font-size: 7.5pt;
+            margin-top: 14px;
+            padding-top: 7px;
+            border-top: 0.5px solid #e2e8f0;
+            font-size: 7pt;
             color: #94a3b8;
         }
 
@@ -297,154 +330,183 @@
             width: 100%;
             border-collapse: collapse;
         }
-
-        .footer-left { text-align: left; }
-        .footer-right { text-align: right; }
     </style>
 </head>
 <body>
-    <!-- Kop Surat Resmi Usaha -->
-    <table class="kop-table">
-        <tr>
-            <td class="kop-logo">
-                @if (!empty($logo_base64))
-                    <img src="{{ $logo_base64 }}" alt="Logo Toko">
-                @else
-                    <div style="font-weight: bold; font-size: 11pt; color: #0f172a;">BPH</div>
-                @endif
-            </td>
-            <td class="kop-info">
-                <div class="kop-title">{{ strtoupper($toko->nama_toko ?? 'BAYENG PUTRA HELM') }}</div>
-                <div class="kop-sub">Pusat Helm Berkualitas &amp; Aksesoris Terlengkap</div>
-                <div class="kop-address">{{ $toko->alamat ?? 'Jl. RE Martadinata No.49, Cijoho, Kuningan, Jawa Barat' }} | Telp / WA: {{ $toko->telepon ?? '0896-6426-9624' }}</div>
-            </td>
-        </tr>
-    </table>
-
-    <div class="kop-divider"></div>
-
-    <!-- Judul & Metadata Dokumen -->
-    <table class="doc-header-table">
-        <tr>
-            <td class="doc-title-cell">
-                <div class="doc-main-title">Laporan Penjualan</div>
-                <div class="doc-periode-badge">Periode: {{ $periode ?? '-' }}</div>
-            </td>
-            <td class="doc-meta-cell">
-                <table class="meta-table">
-                    <tr>
-                        <td class="meta-label">No. Dokumen</td>
-                        <td>:</td>
-                        <td class="meta-val">{{ $nomorDokumen }}</td>
-                    </tr>
-                    <tr>
-                        <td class="meta-label">Tanggal Cetak</td>
-                        <td>:</td>
-                        <td class="meta-val">{{ $tanggalCetak }}</td>
-                    </tr>
-                    <tr>
-                        <td class="meta-label">Dicetak Oleh</td>
-                        <td>:</td>
-                        <td class="meta-val">{{ $currentUser->nama_lengkap ?? $currentUser->username ?? 'Administrator' }}</td>
-                    </tr>
-                </table>
-            </td>
-        </tr>
-    </table>
-
-    <!-- Ringkasan Eksekutif (KPI Strip) -->
-    <table class="kpi-table">
-        <tr>
-            <td class="kpi-card">
-                <div class="kpi-label">Total Omzet</div>
-                <div class="kpi-value">{{ format_rupiah($totalOmzet) }}</div>
-                <div class="kpi-sub">Akumulasi pendapatan</div>
-            </td>
-            <td class="kpi-card">
-                <div class="kpi-label">Volume Pesanan</div>
-                <div class="kpi-value">{{ number_format($totalPesanan, 0, ',', '.') }} Pesanan</div>
-                <div class="kpi-sub">Total transaksi selesai</div>
-            </td>
-            <td class="kpi-card">
-                <div class="kpi-label">Rata-rata Transaksi</div>
-                <div class="kpi-value">{{ format_rupiah($avgOmzet) }}</div>
-                <div class="kpi-sub">Nilai per pesanan</div>
-            </td>
-            <td class="kpi-card">
-                <div class="kpi-label">Periode Puncak</div>
-                <div class="kpi-value">{{ $bestPeriod['label'] ?? '-' }}</div>
-                <div class="kpi-sub">
-                    @if (!empty($bestPeriod) && ($bestPeriod['total_omzet'] ?? 0) > 0)
-                        {{ format_rupiah($bestPeriod['total_omzet']) }}
-                    @else
-                        Belum ada transaksi
-                    @endif
-                </div>
-            </td>
-        </tr>
-    </table>
-
-    <!-- Tabel Rincian Data -->
-    <table class="data-table">
-        <thead>
+    <!-- Kop -->
+    <div class="header-wrap">
+        <table class="header-table">
             <tr>
-                <th style="width: 6%;" class="text-center">No</th>
-                <th style="width: 32%;" class="text-left">{{ $jenis_laporan == 'tahunan' ? 'Tahun' : ($jenis_laporan == 'harian' ? 'Tanggal' : 'Bulan') }}</th>
-                <th style="width: 20%;" class="text-center">Total Pesanan</th>
-                <th style="width: 24%;" class="text-right">Total Omzet (Rp)</th>
-                <th style="width: 18%;" class="text-right">Kontribusi</th>
+                <td>
+                    <table class="brand-table">
+                        <tr>
+                            @if (!empty($logo_base64))
+                                <td class="brand-logo">
+                                    <img src="{{ $logo_base64 }}" alt="Logo">
+                                </td>
+                            @endif
+                            <td class="brand-info" style="{{ empty($logo_base64) ? 'padding-left: 0;' : '' }}">
+                                <div class="brand-name">{{ $toko->nama_toko ?? 'Bayeng Putra Helm' }}</div>
+                                <div class="brand-contact">
+                                    {{ $toko->alamat ?? 'Jl. RE Martadinata No.49, Cijoho, Kuningan' }} &middot; {{ $toko->telepon ?? '0896-6426-9624' }}
+                                </div>
+                            </td>
+                        </tr>
+                    </table>
+                </td>
+                <td class="header-right">
+                    <div class="doc-title">Laporan Penjualan</div>
+                    <div class="doc-period">{{ $periode ?? '-' }}</div>
+                </td>
             </tr>
-        </thead>
-        <tbody>
-            @foreach ($report_data as $i => $row)
-                @php
-                    $omzet = (float) ($row['total_omzet'] ?? 0);
-                    $pesanan = (int) ($row['total_pesanan'] ?? 0);
-                    $persen = isset($row['persentase']) ? (float) $row['persentase'] : ($totalOmzet > 0 ? ($omzet / $totalOmzet) * 100 : 0);
-                @endphp
-                <tr class="{{ $i % 2 === 1 ? 'even' : '' }}">
-                    <td class="text-center">{{ $i + 1 }}</td>
-                    <td class="font-semibold">{{ $row['label'] ?? $row['periode'] ?? '-' }}</td>
-                    <td class="text-center">{{ number_format($pesanan, 0, ',', '.') }}</td>
-                    <td class="text-right">{{ format_rupiah($omzet) }}</td>
-                    <td class="text-right">{{ number_format($persen, 1, ',', '.') }}%</td>
+        </table>
+    </div>
+
+    <!-- Ringkasan -->
+    <div class="summary-wrap">
+        <table class="summary-table">
+            <tr>
+                <td>
+                    <div class="sum-label">Penjualan</div>
+                    <div class="sum-val">{{ format_rupiah($totalOmzet) }}</div>
+                    <div class="sum-sub">{{ number_format($totalPesanan, 0, ',', '.') }} pesanan &middot; {{ number_format($totalUnit, 0, ',', '.') }} pcs</div>
+                </td>
+                <td>
+                    <div class="sum-label">Modal</div>
+                    <div class="sum-val">{{ format_rupiah($totalModal) }}</div>
+                    <div class="sum-sub">{{ $totalOmzet > 0 ? number_format(($totalModal / $totalOmzet) * 100, 1, ',', '.') . '% dari penjualan' : '-' }}</div>
+                </td>
+                <td>
+                    <div class="sum-label">Laba Kotor</div>
+                    <div class="sum-val" style="color: {{ $labaColor }};">{{ $labaPrefix }}{{ format_rupiah(abs($totalLaba)) }}</div>
+                    <div class="sum-sub">Margin {{ number_format($marginPersen, 1, ',', '.') }}%</div>
+                </td>
+                <td>
+                    <div class="sum-label">Rata-rata Transaksi</div>
+                    <div class="sum-val">{{ format_rupiah($aov) }}</div>
+                    <div class="sum-sub">Per pesanan</div>
+                </td>
+            </tr>
+        </table>
+
+        @if ($totalOmzet > 0)
+            <div class="pay-line">
+                Pembayaran:
+                <strong>Tunai</strong> {{ format_rupiah($totalTunai) }} &middot;
+                <strong>QRIS</strong> {{ format_rupiah($totalQris) }} &middot;
+                <strong>Transfer</strong> {{ format_rupiah($totalTransfer) }}
+                @if ($totalLainnya > 0)
+                    &middot; <strong>Lainnya</strong> {{ format_rupiah($totalLainnya) }}
+                @endif
+            </div>
+        @endif
+    </div>
+
+    <!-- Daftar Transaksi per Bulan -->
+    @forelse ($monthlyGroups as $group)
+        @php
+            $gSummary = $group['summary'];
+            $gLaba    = (float) $gSummary['total_laba'];
+            $gPrefix  = $gLaba < 0 ? '-' : ($gLaba > 0 ? '+' : '');
+            $gLabaCls = $gLaba < 0 ? 'text-neg' : ($gLaba > 0 ? 'text-pos' : '');
+            $subLabel = $monthlyGroups->count() === 1 ? 'Total ' . $group['label'] : 'Subtotal ' . $group['label'];
+        @endphp
+        <div class="month-block">
+            <table class="month-head">
+                <tr>
+                    <td class="month-title">{{ $group['label'] }}</td>
+                    <td class="month-count">{{ number_format($gSummary['total_pesanan'], 0, ',', '.') }} pesanan</td>
                 </tr>
-            @endforeach
-            <tr class="total-row">
-                <td colspan="2" class="text-center font-semibold">TOTAL KESELURUHAN</td>
-                <td class="text-center font-semibold">{{ number_format($totalPesanan, 0, ',', '.') }}</td>
-                <td class="text-right font-semibold">{{ format_rupiah($totalOmzet) }}</td>
-                <td class="text-right font-semibold">100,0%</td>
+            </table>
+
+            <table class="tx-table">
+                <thead>
+                    <tr>
+                        <th style="width: 21%;" class="text-left">Pesanan</th>
+                        <th style="width: 15%;" class="text-left">Pelanggan</th>
+                        <th style="width: 27%;" class="text-left">Produk</th>
+                        <th style="width: 12%;" class="text-right">Modal</th>
+                        <th style="width: 13%;" class="text-right">Penjualan</th>
+                        <th style="width: 12%;" class="text-right">Laba</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach ($group['orders'] as $order)
+                        @php
+                            $orderModal = (float) $order->details->sum(
+                                fn ($d) => (float) ($d->helm->harga_awal ?? 0) * (int) $d->qty
+                            );
+                            $orderTotal = (float) $order->grand_total;
+                            $orderLaba  = $orderTotal - $orderModal;
+                            $oPrefix    = $orderLaba < 0 ? '-' : ($orderLaba > 0 ? '+' : '');
+                            $oClass     = $orderLaba < 0 ? 'text-neg' : ($orderLaba > 0 ? 'text-pos' : '');
+                            $pelanggan  = $order->pelanggan->nama ?? ($order->penerima ?? 'Pelanggan Umum');
+                            $tglWib     = $order->created_at ? $order->created_at->copy()->timezone('Asia/Jakarta') : null;
+                        @endphp
+                        <tr>
+                            <td>
+                                <div class="tx-main nowrap">{{ $order->no_pesanan }}</div>
+                                <div class="tx-sub">
+                                    {{ $tglWib ? $tglWib->translatedFormat('d M, H:i') : '-' }} &middot; {{ $order->metode_bayar_label }}
+                                </div>
+                            </td>
+                            <td>
+                                <div class="tx-main">{{ $pelanggan }}</div>
+                            </td>
+                            <td>
+                                @foreach ($order->details as $d)
+                                    @php
+                                        $helmNama = $d->helm->nama_helm ?? ($d->nama_helm ?? 'Helm');
+                                        $varian   = trim(implode(', ', array_filter([$d->warna, $d->ukuran])));
+                                    @endphp
+                                    <div class="tx-item">
+                                        {{ $d->qty }}x {{ $helmNama }}@if($varian) ({{ $varian }})@endif
+                                    </div>
+                                @endforeach
+                            </td>
+                            <td class="text-right text-muted nowrap">{{ format_rupiah($orderModal) }}</td>
+                            <td class="text-right tx-main nowrap">{{ format_rupiah($orderTotal) }}</td>
+                            <td class="text-right nowrap {{ $oClass }}">{{ $oPrefix }}{{ format_rupiah(abs($orderLaba)) }}</td>
+                        </tr>
+                    @endforeach
+
+                    <tr class="subtotal-row">
+                        <td colspan="3" class="text-left">{{ $subLabel }}</td>
+                        <td class="text-right nowrap" style="color: #475569;">{{ format_rupiah($gSummary['total_modal']) }}</td>
+                        <td class="text-right nowrap">{{ format_rupiah($gSummary['total_omzet']) }}</td>
+                        <td class="text-right nowrap {{ $gLabaCls }}">{{ $gPrefix }}{{ format_rupiah(abs($gLaba)) }}</td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+    @empty
+        <div class="empty-box">
+            Belum ada transaksi pada {{ $periode ?? 'periode ini' }}.
+        </div>
+    @endforelse
+
+    @if ($monthlyGroups->count() > 1)
+        <table class="grand-table">
+            <tr>
+                <td style="width: 63%;" class="text-left">Total {{ $periode ?? '' }}</td>
+                <td style="width: 12%; color: #475569;" class="text-right nowrap">{{ format_rupiah($totalModal) }}</td>
+                <td style="width: 13%;" class="text-right nowrap">{{ format_rupiah($totalOmzet) }}</td>
+                <td style="width: 12%; color: {{ $labaColor }};" class="text-right nowrap">{{ $labaPrefix }}{{ format_rupiah(abs($totalLaba)) }}</td>
             </tr>
-        </tbody>
-    </table>
+        </table>
+    @endif
 
-    <!-- Lembar Pengesahan & Catatan -->
-    <table class="closing-table">
-        <tr>
-            <td class="closing-notes">
-                <div class="closing-notes-title">Ketentuan &amp; Catatan Dokumen</div>
-                <ol>
-                    <li>Laporan ini disusun secara otomatis berdasarkan data transaksi dengan status pesanan <strong>selesai (completed)</strong>.</li>
-                    <li>Total omzet adalah akumulasi nilai transaksi penjualan yang telah tervalidasi pada sistem kasir dan penjualan online.</li>
-                    <li>Dokumen ini sah dan diterbitkan sebagai arsip resmi pertanggungjawaban operasional {{ $toko->nama_toko ?? 'Bayeng Putra Helm' }}.</li>
-                </ol>
-            </td>
-            <td class="closing-sign">
-                <div class="sign-city-date">Kuningan, {{ now()->translatedFormat('d F Y') }}</div>
-                <div class="sign-role">Penanggung Jawab Operasional,</div>
-                <div class="sign-name">{{ $currentUser->nama_lengkap ?? $currentUser->username ?? 'Bayeng Putra Helm' }}</div>
-                <div class="sign-meta">Pemilik / Pengelola Toko</div>
-            </td>
-        </tr>
-    </table>
-
-    <!-- Footer Dokumen -->
+    <!-- Footer -->
     <div class="doc-footer">
         <table class="footer-table">
             <tr>
-                <td class="footer-left">{{ $toko->nama_toko ?? 'Bayeng Putra Helm' }} &bull; Sistem Informasi Manajemen Toko</td>
-                <td class="footer-right">Dokumen Internal Resmi</td>
+                <td class="text-left">
+                    Data pesanan selesai &middot; Modal sesuai harga produk saat cetak
+                    @if ($unpricedCount > 0)
+                        &middot; {{ $unpricedCount }} produk tanpa modal
+                    @endif
+                </td>
+                <td class="text-right nowrap">Dicetak {{ $tanggalCetak }} oleh {{ $printerName }}</td>
             </tr>
         </table>
     </div>

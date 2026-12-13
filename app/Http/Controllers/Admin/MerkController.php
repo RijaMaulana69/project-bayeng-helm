@@ -17,13 +17,19 @@ class MerkController extends Controller
 
     public function store(Request $request)
     {
-        $request->validate([
+        $validated = $request->validate([
             'nama_merk' => 'required|string|max:100',
             'deskripsi' => 'nullable|string|max:255',
-            'logo'      => 'nullable|image|mimes:png,jpg,jpeg,svg,webp|max:2048',
+            'logo'      => 'nullable|image|mimes:png,jpg,jpeg,webp|max:2048',
+        ], [
+            'nama_merk.required' => 'Nama merk wajib diisi.',
+            'logo.image'         => 'Logo harus berupa file gambar.',
+            'logo.mimes'         => 'Format logo harus JPG, PNG, atau WebP.',
+            'logo.max'           => 'Ukuran logo maksimal 2 MB.',
         ]);
 
-        $exists = Merk::whereRaw('LOWER(nama_merk) = ?', [strtolower(trim($request->nama_merk))])->exists();
+        $namaMerk = trim($validated['nama_merk']);
+        $exists = Merk::whereRaw('LOWER(nama_merk) = ?', [strtolower($namaMerk)])->exists();
 
         if ($exists) {
             return redirect()->route('admin.atribut.index', ['tab' => 'merk'])
@@ -38,8 +44,8 @@ class MerkController extends Controller
         }
 
         $merk = Merk::create([
-            'nama_merk' => trim($request->nama_merk),
-            'deskripsi' => $request->deskripsi,
+            'nama_merk' => $namaMerk,
+            'deskripsi' => isset($validated['deskripsi']) && trim($validated['deskripsi']) !== '' ? trim($validated['deskripsi']) : null,
             'logo'      => $logoName,
         ]);
 
@@ -52,15 +58,21 @@ class MerkController extends Controller
 
     public function update(Request $request, $id)
     {
-        $request->validate([
+        $validated = $request->validate([
             'nama_merk' => 'required|string|max:100',
             'deskripsi' => 'nullable|string|max:255',
-            'logo'      => 'nullable|image|mimes:png,jpg,jpeg,svg,webp|max:2048',
+            'logo'      => 'nullable|image|mimes:png,jpg,jpeg,webp|max:2048',
+        ], [
+            'nama_merk.required' => 'Nama merk wajib diisi.',
+            'logo.image'         => 'Logo harus berupa file gambar.',
+            'logo.mimes'         => 'Format logo harus JPG, PNG, atau WebP.',
+            'logo.max'           => 'Ukuran logo maksimal 2 MB.',
         ]);
 
         $merk = Merk::findOrFail($id);
+        $namaMerk = trim($validated['nama_merk']);
 
-        $exists = Merk::whereRaw('LOWER(nama_merk) = ?', [strtolower(trim($request->nama_merk))])
+        $exists = Merk::whereRaw('LOWER(nama_merk) = ?', [strtolower($namaMerk)])
             ->where('id_merk', '!=', $id)
             ->exists();
 
@@ -81,8 +93,8 @@ class MerkController extends Controller
 
         $oldName = $merk->nama_merk;
         $merk->update([
-            'nama_merk' => trim($request->nama_merk),
-            'deskripsi' => $request->deskripsi,
+            'nama_merk' => $namaMerk,
+            'deskripsi' => isset($validated['deskripsi']) && trim($validated['deskripsi']) !== '' ? trim($validated['deskripsi']) : null,
             'logo'      => $logoName,
         ]);
 
@@ -90,7 +102,7 @@ class MerkController extends Controller
         ActivityLog::log('update_merk', "Mengubah merk: {$oldName} -> {$merk->nama_merk}", 'user', $user->id_user, $user->username);
 
         return redirect()->route('admin.atribut.index', ['tab' => 'merk'])
-            ->with('success', "Merk {$merk->nama_merk} berhasil diperbarui.");
+            ->with('success', "Merk {$merk->nama_merk} berhasil disimpan.");
     }
 
     public function destroy($id)
