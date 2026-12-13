@@ -26,20 +26,20 @@ class ReportExportTest extends TestCase
             ->get(route('admin.laporan.penjualan', ['jenis_laporan' => 'bulanan', 'tahun' => date('Y')]));
         $response->assertStatus(200);
         $response->assertSee('Laporan Penjualan');
-        $response->assertSee('Total Omzet');
-        $response->assertSee('Beban Modal (HPP)');
+        $response->assertSee('Penjualan');
+        $response->assertSee('Total Modal');
 
         // Test Harian
         $responseHarian = $this->actingAs($owner, 'web')
             ->get(route('admin.laporan.penjualan', ['jenis_laporan' => 'harian', 'tahun' => date('Y'), 'bulan' => date('n')]));
         $responseHarian->assertStatus(200);
-        $responseHarian->assertSee('Harian (Per Tanggal)');
+        $responseHarian->assertSee('Per Hari');
 
         // Test Tahunan
         $responseTahunan = $this->actingAs($owner, 'web')
             ->get(route('admin.laporan.penjualan', ['jenis_laporan' => 'tahunan']));
         $responseTahunan->assertStatus(200);
-        $responseTahunan->assertSee('Tahunan');
+        $responseTahunan->assertSee('Per Tahun');
     }
 
     public function test_owner_can_export_sales_report_to_pdf(): void

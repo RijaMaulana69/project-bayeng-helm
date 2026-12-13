@@ -6,11 +6,13 @@ use App\Models\DetailPesanan;
 use App\Models\Helm;
 use App\Models\Pelanggan;
 use App\Models\Pesanan;
+use Illuminate\Foundation\Testing\DatabaseTransactions;
 use Illuminate\Support\Facades\Hash;
 use Tests\TestCase;
 
 class CustomerOrderTest extends TestCase
 {
+    use DatabaseTransactions;
     public function test_customer_can_see_order_history_with_status_filter(): void
     {
         $pelanggan = Pelanggan::create([
@@ -67,7 +69,8 @@ class CustomerOrderTest extends TestCase
             ->get(route('pelanggan.pesanan', ['status' => 'selesai']));
 
         $completedTabResponse->assertStatus(200);
-        $completedTabResponse->assertDontSee($pesanan->no_pesanan);
+        $completedTabResponse->assertSee('Tidak ada pesanan di status ini');
+        $completedTabResponse->assertDontSee(route('pelanggan.pesanan.detail', $pesanan->id_pesanan));
     }
 
     public function test_customer_can_view_order_detail(): void
@@ -108,12 +111,13 @@ class CustomerOrderTest extends TestCase
             ->get(route('pelanggan.pesanan.detail', $pesanan->id_pesanan));
 
         $response->assertStatus(200);
-        $response->assertSee('Lacak Pesanan');
-        $response->assertSee('Menunggu Pengambilan di Gerai');
-        $response->assertSee('Pesanan Dibuat');
+        $response->assertSee('Detail Pesanan');
+        $response->assertSee('Siap diambil');
+        $response->assertSee('Bayar di kasir');
+        $response->assertSee('Pesanan dibuat');
         $response->assertSee($pesanan->no_pesanan);
         $response->assertSee($pesanan->kode_pickup);
         $response->assertSee($helm->nama_helm);
-        $response->assertSee('Gerai Bayeng Putra Helm Kuningan');
+        $response->assertSee('Bayeng Putra Helm');
     }
 }

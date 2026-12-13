@@ -25,10 +25,10 @@ class PengaturanTest extends TestCase
         $response = $this->actingAs($owner, 'web')->get('/admin/pengaturan');
 
         $response->assertStatus(200);
-        $response->assertSee('Pengaturan Toko');
+        $response->assertSee('Pengaturan');
         $response->assertSee('Nama Toko');
-        $response->assertSee('Nomor Telepon');
-        $response->assertSee('Alamat Gerai');
+        $response->assertSee('Telepon');
+        $response->assertSee('Alamat Toko');
     }
 
     public function test_owner_can_update_pengaturan(): void

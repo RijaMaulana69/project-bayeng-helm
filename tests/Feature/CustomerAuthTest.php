@@ -3,48 +3,62 @@
 namespace Tests\Feature;
 
 use App\Models\Pelanggan;
+use Illuminate\Foundation\Testing\DatabaseTransactions;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\RateLimiter;
 use Tests\TestCase;
 
 class CustomerAuthTest extends TestCase
 {
+    use DatabaseTransactions;
+
     protected function setUp(): void
     {
         parent::setUp();
         RateLimiter::clear('pelanggan-login:testauth@gmail.com|127.0.0.1');
+        RateLimiter::clear('pelanggan-login:budi@gmail.com|127.0.0.1');
+    }
+
+    private function generateUniquePhone(): string
+    {
+        do {
+            $phone = '0819' . str_pad((string) mt_rand(10000000, 99999999), 8, '0', STR_PAD_LEFT);
+        } while (Pelanggan::where('telepon', $phone)->exists());
+
+        return $phone;
     }
 
     public function test_customer_can_register_with_valid_data(): void
     {
         $uniqueEmail = 'rider_' . uniqid() . '@test.com';
+        $uniquePhone = $this->generateUniquePhone();
 
         $response = $this->post('/pelanggan/register', [
             'nama' => 'budi pratama', // Should be normalized to Title Case "Budi Pratama"
             'email' => $uniqueEmail,
-            'telepon' => '081234567890',
+            'telepon' => $uniquePhone,
             'password' => 'Password123',
             'password_confirmation' => 'Password123',
         ]);
 
-        $response->assertRedirect('/katalog');
+        $response->assertRedirect(route('home'));
         $this->assertAuthenticated('pelanggan');
 
         $this->assertDatabaseHas('pelanggan', [
             'email' => $uniqueEmail,
             'nama' => 'Budi Pratama',
-            'telepon' => '081234567890',
+            'telepon' => $uniquePhone,
         ]);
     }
 
-    public function test_customer_registration_fails_if_nama_exceeds_20_characters(): void
+    public function test_customer_registration_fails_if_nama_exceeds_100_characters(): void
     {
-        $longName = 'Budi Santoso Pratama Putra'; // 26 chars (> 20)
+        $longName = str_repeat('A', 101); // 101 chars (> 100)
 
         $response = $this->from('/pelanggan/register')->post('/pelanggan/register', [
             'nama' => $longName,
-            'email' => 'longname@test.com',
-            'telepon' => '081234567891',
+            'email' => 'longname_' . uniqid() . '@test.com',
+            'telepon' => $this->generateUniquePhone(),
             'password' => 'Password123',
             'password_confirmation' => 'Password123',
         ]);
@@ -53,14 +67,14 @@ class CustomerAuthTest extends TestCase
         $response->assertSessionHasErrors(['nama']);
     }
 
-    public function test_customer_registration_fails_if_email_exceeds_30_characters(): void
+    public function test_customer_registration_fails_if_email_exceeds_100_characters(): void
     {
-        $longEmail = 'thisisverylongemailaddress123456789@test.com'; // > 30 chars
+        $longEmail = str_repeat('a', 60) . '@' . str_repeat('b', 38) . '.com'; // 103 chars (> 100)
 
         $response = $this->from('/pelanggan/register')->post('/pelanggan/register', [
             'nama' => 'Budi Santoso',
             'email' => $longEmail,
-            'telepon' => '081234567891',
+            'telepon' => $this->generateUniquePhone(),
             'password' => 'Password123',
             'password_confirmation' => 'Password123',
         ]);
@@ -75,7 +89,7 @@ class CustomerAuthTest extends TestCase
 
         $response = $this->from('/pelanggan/register')->post('/pelanggan/register', [
             'nama' => 'Budi Santoso',
-            'email' => 'phone1@test.com',
+            'email' => 'phone1_' . uniqid() . '@test.com',
             'telepon' => $longPhone,
             'password' => 'Password123',
             'password_confirmation' => 'Password123',
@@ -89,8 +103,8 @@ class CustomerAuthTest extends TestCase
     {
         $response = $this->from('/pelanggan/register')->post('/pelanggan/register', [
             'nama' => 'Budi Santoso',
-            'email' => 'shortpass@test.com',
-            'telepon' => '081234567892',
+            'email' => 'shortpass_' . uniqid() . '@test.com',
+            'telepon' => $this->generateUniquePhone(),
             'password' => 'Pass1', // only 5 chars
             'password_confirmation' => 'Pass1',
         ]);
@@ -99,14 +113,16 @@ class CustomerAuthTest extends TestCase
         $response->assertSessionHasErrors(['password']);
     }
 
-    public function test_customer_registration_fails_if_password_exceeds_12_characters(): void
+    public function test_customer_registration_fails_if_password_exceeds_64_characters(): void
     {
+        $longPassword = 'Pass1' . str_repeat('a', 60); // 65 chars (> 64)
+
         $response = $this->from('/pelanggan/register')->post('/pelanggan/register', [
             'nama' => 'Budi Santoso',
-            'email' => 'longpass@test.com',
-            'telepon' => '081234567892',
-            'password' => 'Password12345', // 13 chars (> 12)
-            'password_confirmation' => 'Password12345',
+            'email' => 'longpass_' . uniqid() . '@test.com',
+            'telepon' => $this->generateUniquePhone(),
+            'password' => $longPassword,
+            'password_confirmation' => $longPassword,
         ]);
 
         $response->assertRedirect('/pelanggan/register');
@@ -117,8 +133,8 @@ class CustomerAuthTest extends TestCase
     {
         $response = $this->from('/pelanggan/register')->post('/pelanggan/register', [
             'nama' => 'Budi Santoso',
-            'email' => 'weakpass@test.com',
-            'telepon' => '081234567893',
+            'email' => 'weakpass_' . uniqid() . '@test.com',
+            'telepon' => $this->generateUniquePhone(),
             'password' => 'passwordhanya', // lacks uppercase and digits
             'password_confirmation' => 'passwordhanya',
         ]);
@@ -134,7 +150,7 @@ class CustomerAuthTest extends TestCase
         Pelanggan::create([
             'nama' => 'Rider Satu',
             'email' => $uniqueEmail,
-            'telepon' => '0819' . rand(10000000, 99999999),
+            'telepon' => $this->generateUniquePhone(),
             'password' => 'Secret123',
         ]);
 
@@ -143,13 +159,13 @@ class CustomerAuthTest extends TestCase
             'password' => 'Secret123',
         ]);
 
-        $response->assertRedirect('/katalog');
+        $response->assertRedirect(route('home'));
         $this->assertAuthenticated('pelanggan');
     }
 
     public function test_customer_can_login_with_whatsapp_number(): void
     {
-        $uniquePhone = '0877' . rand(10000000, 99999999);
+        $uniquePhone = $this->generateUniquePhone();
 
         Pelanggan::create([
             'nama' => 'Rider Dua',
@@ -164,7 +180,7 @@ class CustomerAuthTest extends TestCase
             'password' => 'Secret123',
         ]);
 
-        $response->assertRedirect('/katalog');
+        $response->assertRedirect(route('home'));
         $this->assertAuthenticated('pelanggan');
     }
 
@@ -187,7 +203,7 @@ class CustomerAuthTest extends TestCase
             'password' => 'Password123',
         ]);
 
-        $response->assertRedirect('/katalog');
+        $response->assertRedirect(route('home'));
         $this->assertAuthenticated('pelanggan');
     }
 }

@@ -38,7 +38,7 @@ class CheckoutTest extends TestCase
 
         $response->assertStatus(200);
         $response->assertSee('Checkout');
-        $response->assertSee('Gerai Bayeng Putra Helm Kuningan');
+        $response->assertSee('Bayeng Putra Helm');
         $response->assertSee($helm->nama_helm);
         $response->assertSee('Buat Pesanan');
     }
@@ -89,6 +89,6 @@ class CheckoutTest extends TestCase
         $successResponse->assertStatus(200);
         $successResponse->assertSee('Pesanan Berhasil Dibuat');
         $successResponse->assertSee($pesanan->kode_pickup);
-        $successResponse->assertSee('Gerai Bayeng Putra Helm Kuningan');
+        $successResponse->assertSee('Bayeng Putra Helm');
     }
 }

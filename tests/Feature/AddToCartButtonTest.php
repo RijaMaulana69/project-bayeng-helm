@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use Illuminate\Foundation\Testing\DatabaseTransactions;
 use Tests\TestCase;
 use Livewire\Livewire;
 use App\Livewire\AddToCartButton;
@@ -10,6 +11,8 @@ use App\Models\Pelanggan;
 
 class AddToCartButtonTest extends TestCase
 {
+    use DatabaseTransactions;
+
     public function test_component_renders_with_variant_and_size_options(): void
     {
         $helm = Helm::with('varians')->whereHas('varians')->first();
@@ -18,7 +21,8 @@ class AddToCartButtonTest extends TestCase
         Livewire::test(AddToCartButton::class, ['helm' => $helm])
             ->assertSee('Warna')
             ->assertSee('Ukuran')
-            ->assertSee('Tambah ke Keranjang')
+            ->assertSee('Keranjang')
+            ->assertSee('Beli Sekarang')
             ->assertDontSee('Wajib pilih 1');
     }
 

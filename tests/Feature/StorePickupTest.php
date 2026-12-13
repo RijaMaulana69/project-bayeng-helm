@@ -32,8 +32,9 @@ class StorePickupTest extends TestCase
             'status'        => 'ready',
         ]);
 
-        // 1. Cashier validates pickup code
+        // 1. Cashier validates pickup code -> redirects directly to unified order detail page
         $response = $this->actingAs($karyawan, 'web')
+            ->followingRedirects()
             ->post('/admin/pickup/validasi', [
                 'kode_pickup' => $pickupCode,
             ]);
@@ -41,6 +42,7 @@ class StorePickupTest extends TestCase
         $response->assertStatus(200);
         $response->assertSee($orderNumber);
         $response->assertSee($pickupCode);
+        $response->assertSee('Pesanan siap diambil');
 
         // 2. Cashier hands over items
         $handoverResponse = $this->actingAs($karyawan, 'web')
@@ -54,6 +56,16 @@ class StorePickupTest extends TestCase
             'id_pesanan' => $pesanan->id_pesanan,
             'status'     => 'completed',
         ]);
+
+        // 4. Re-validating completed pickup code still redirects to detail with error notice rendered
+        $recheck = $this->actingAs($karyawan, 'web')
+            ->followingRedirects()
+            ->post('/admin/pickup/validasi', [
+                'kode_pickup' => $pickupCode,
+            ]);
+
+        $recheck->assertStatus(200);
+        $recheck->assertSee('Pesanan sudah selesai');
     }
 
     public function test_invalid_pickup_code_returns_error(): void

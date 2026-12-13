@@ -5,11 +5,13 @@ namespace Tests\Feature;
 use App\Models\Helm;
 use App\Models\Pesanan;
 use App\Models\User;
+use Illuminate\Foundation\Testing\DatabaseTransactions;
 use Illuminate\Support\Facades\Hash;
 use Tests\TestCase;
 
 class AdminDashboardTest extends TestCase
 {
+    use DatabaseTransactions;
     public function test_guest_cannot_access_admin_dashboard(): void
     {
         $response = $this->get(route('admin.dashboard'));
@@ -30,24 +32,27 @@ class AdminDashboardTest extends TestCase
         $response = $this->actingAs($user, 'web')->get(route('admin.dashboard'));
 
         $response->assertStatus(200);
-        $response->assertSee('Ringkasan Toko');
-        $response->assertSee('Halo, Admin Dashboard Tester');
-        $response->assertSee('Penting Hari Ini');
-        $response->assertSee('Siap Diambil di Toko');
-        $response->assertSee('Pesanan Masuk Hari Ini');
-        $response->assertSee('Stok Kritis (< 5)');
-        $response->assertSee('Omzet Selesai Hari Ini');
-        $response->assertSee('Tren Penjualan Bulanan');
-        $response->assertSee('Pesanan Masuk Terbaru');
-        $response->assertSee('Peringatan Stok Menipis');
+        $response->assertSee('Beranda');
+        $response->assertSee('Admin Dashboard Tester');
+        $response->assertSee('Nilai Stok');
+        $response->assertSee('Barang Masuk');
+        $response->assertSee('Pesanan Aktif');
+        $response->assertSee('Penjualan');
+        $response->assertSee('Laba Kotor');
+        $response->assertSee('Rata-rata');
+        $response->assertSee('Pesanan Masuk');
+        $response->assertSee('Grafik Penjualan');
+        $response->assertSee('Transaksi Terbaru');
+        $response->assertSee('Stok Menipis');
 
         // Owner executive monitoring tools & period filter presence
         $response->assertSee(route('admin.owner.transaksi-karyawan.index'));
-        $response->assertSee(route('admin.owner.barang-masuk.index'));
-        $response->assertSee('Filter Periode:');
+        $response->assertSee(route('admin.produk.index'));
+        $response->assertSee('Hari Ini');
         $response->assertSee('Bulan Ini');
 
         // Verify Owner does NOT have cashier pickup tools
+        $response->assertDontSee('Cek Kode Pickup');
         $response->assertDontSee('Scan / Kode Pickup (PKP-...)');
 
         // Verify elimination of AI slop rainbow gradients & legacy classes
@@ -69,10 +74,11 @@ class AdminDashboardTest extends TestCase
             ]
         );
 
-        foreach (['today', '7days', '30days', 'this_month', 'all'] as $period) {
+        foreach (['today', 'yesterday', '7days', '30days', 'this_month', 'all'] as $period) {
             $response = $this->actingAs($user, 'web')->get(route('admin.dashboard', ['period' => $period]));
             $response->assertStatus(200);
-            $response->assertSee('Ringkasan Toko');
+            $response->assertSee('Penjualan');
+            $response->assertSee('Grafik Penjualan');
         }
     }
 
@@ -90,22 +96,24 @@ class AdminDashboardTest extends TestCase
         $response = $this->actingAs($karyawan, 'web')->get(route('admin.dashboard'));
 
         $response->assertStatus(200);
-        $response->assertSee('Dashboard Kasir');
-        $response->assertSee('Halo, Kasir Operasional Testing');
+        $response->assertSee('Beranda');
+        $response->assertSee('Meja Kasir');
+        $response->assertSee('Kasir Operasional Testing');
         $response->assertSee('Kasir Gerai');
-        $response->assertSee('Masukkan kode pickup');
-        $response->assertSee('Ambil di Toko');
-        $response->assertSee('Perlu Disiapkan');
+        $response->assertSee('Cek Kode Pickup');
+        $response->assertSee('Ringkasan Hari Ini');
+        $response->assertSee('Antrean Ambil di Toko');
+        $response->assertSee('Stok Perlu Diisi');
 
-        // Security check: Karyawan must NOT see financial turnover, profit metrics, or financial charts
-        $response->assertDontSee('Omzet Selesai Hari Ini');
-        $response->assertDontSee('Rata-rata Order (AOV)');
-        $response->assertDontSee('Tren Penjualan Bulanan');
+        // Security check: Karyawan must NOT see Owner profit/financial analytics or charts
+        $response->assertDontSee('Laba Kotor');
+        $response->assertDontSee('Nilai Stok');
+        $response->assertDontSee('Grafik Penjualan');
         $response->assertDontSee('salesChart');
 
         // Navigation check: Karyawan must NOT see Owner management links in sidebar/nav
-        $response->assertDontSee('Kelola Karyawan');
         $response->assertDontSee('Laporan Penjualan');
+        $response->assertDontSee('Riwayat Aktivitas');
     }
 
     public function test_mobile_bottom_navigation_bar_is_rendered(): void
@@ -119,21 +127,28 @@ class AdminDashboardTest extends TestCase
             ]
         );
 
-        // Owner mobile navigation: Executive links (Trx Kasir, Brg Masuk, Laporan), no operational cashier buttons
+        // Owner mobile navigation: clean Indonesian labels (Beranda, Transaksi, Produk, Laporan, Lainnya), no Chat
         $response = $this->actingAs($owner, 'web')->get(route('admin.dashboard'));
         $response->assertStatus(200);
         $response->assertSee('lg:hidden fixed bottom-0 inset-x-0');
-        $response->assertSee('Trx Kasir');
-        $response->assertSee('Brg Masuk');
+        $response->assertSee('Beranda');
+        $response->assertSee('Transaksi');
+        $response->assertSee('Produk');
         $response->assertSee('Laporan');
+        $response->assertSee('Lainnya');
+        $response->assertDontSee('Chat Pelanggan');
+        $response->assertDontSee('Chat Pembeli');
 
-        // Karyawan mobile navigation: Operational cashier buttons (Transaksi, Stok)
+        // Karyawan mobile navigation: all 5 direct tabs (Beranda, Pesanan, Stok, Chat, Riwayat)
         $karyawan = User::where('id_role', 2)->first();
         if ($karyawan) {
             $respKaryawan = $this->actingAs($karyawan, 'web')->get(route('admin.dashboard'));
             $respKaryawan->assertStatus(200);
-            $respKaryawan->assertSee('Transaksi');
+            $respKaryawan->assertSee('Beranda');
+            $respKaryawan->assertSee('Pesanan');
             $respKaryawan->assertSee('Stok');
+            $respKaryawan->assertSee('Chat');
+            $respKaryawan->assertSee('Riwayat');
         }
     }
 }

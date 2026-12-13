@@ -8,10 +8,12 @@ use App\Models\Merk;
 use App\Models\User;
 use App\Models\VarianHelm;
 use App\Models\Warna;
+use Illuminate\Foundation\Testing\DatabaseTransactions;
 use Tests\TestCase;
 
 class AdminAtributTest extends TestCase
 {
+    use DatabaseTransactions;
     protected function getAdmin()
     {
         return User::where('id_role', 1)->first() ?? User::first();
@@ -25,9 +27,11 @@ class AdminAtributTest extends TestCase
             ->get(route('admin.atribut.index'));
 
         $response->assertStatus(200);
-        $response->assertSee('Atribut');
-        $response->assertSee('Taksonomi');
-        $response->assertSee('Palet Warna Swatch');
+        $response->assertSee('Kategori & Merk');
+        $response->assertSee('Merk');
+        $response->assertSee('Kategori');
+        $response->assertSee('Warna');
+        $response->assertSee('Tambah Merk');
     }
 
     public function test_legacy_attribute_routes_redirect_to_hub(): void
