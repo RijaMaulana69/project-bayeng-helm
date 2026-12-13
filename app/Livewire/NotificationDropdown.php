@@ -10,6 +10,11 @@ class NotificationDropdown extends Component
 {
     public bool $isOpen = false;
 
+    public function openDropdown()
+    {
+        $this->isOpen = true;
+    }
+
     public function toggleOpen()
     {
         $this->isOpen = ! $this->isOpen;
@@ -37,8 +42,9 @@ class NotificationDropdown extends Component
         $recentOrders = $this->isOpen
             ? Pesanan::where('id_pelanggan', $pelanggan->id_pelanggan)
                 ->with(['details.helm'])
-                ->latest('id_pesanan')
-                ->take(4)
+                ->orderByDesc('updated_at')
+                ->orderByDesc('id_pesanan')
+                ->take(6)
                 ->get()
             : collect();
 

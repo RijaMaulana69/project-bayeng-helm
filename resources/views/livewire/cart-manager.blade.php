@@ -305,7 +305,7 @@
         </div>
 
         {{-- Mobile Sticky Action Bottom Bar (at bottom-0) --}}
-        <div class="lg:hidden fixed bottom-0 left-0 right-0 z-40 bg-white border-t border-slate-200 px-4 py-2.5 flex items-center justify-between shadow-lg">
+        <div class="lg:hidden fixed bottom-0 left-0 right-0 z-40 bg-white/95 backdrop-blur-md border-t border-slate-200 px-4 py-2.5 bh-sticky-bottom flex items-center justify-between shadow-lg">
             {{-- Checkbox Select All Mobile --}}
             <label class="flex items-center gap-2 cursor-pointer text-xs font-medium text-slate-800 select-none">
                 <input type="checkbox" 

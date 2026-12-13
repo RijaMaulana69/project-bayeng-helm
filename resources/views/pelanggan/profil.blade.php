@@ -2,7 +2,7 @@
 @section('title', 'Profil Saya - Bayeng Putra Helm')
 
 @section('content')
-<div class="bg-[#f6f7f9] min-h-screen py-3 sm:py-6 pb-20 sm:pb-12">
+<div class="bg-[#f6f7f9] min-h-screen py-3 sm:py-6 pb-24 sm:pb-12">
     <div class="max-w-lg mx-auto px-3 sm:px-4 space-y-3">
         
         {{-- Flash Alerts --}}
@@ -13,13 +13,9 @@
             </div>
         @endif
 
-        {{-- Page Header (Tanpa tombol kembali sesuai preferensi) --}}
+        {{-- Page Header --}}
         <div class="flex items-center justify-between">
             <h1 class="text-sm sm:text-base font-bold text-slate-900">Profil Saya</h1>
-            <a href="{{ route('pelanggan.pesanan') }}" class="text-xs font-medium text-blue-600 hover:text-blue-700 flex items-center gap-1">
-                <span>Pesanan Saya</span>
-                <i class="fa-solid fa-chevron-right text-[10px]"></i>
-            </a>
         </div>
 
         {{-- Single Integrated Flat Sheet Container (Opsi 2: Ultra-Minimalist) --}}
@@ -145,7 +141,7 @@
                 <div class="pt-2">
                     <button type="submit" 
                             class="w-full py-2.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white font-medium text-xs shadow-2xs active:scale-98 transition-all cursor-pointer">
-                        Simpan Perubahan
+                        Simpan
                     </button>
                 </div>
 

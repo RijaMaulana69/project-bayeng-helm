@@ -22,21 +22,20 @@
     <form method="POST" action="{{ route('pelanggan.login') }}" class="space-y-4" x-data="{ showPass: false }">
         @csrf
 
-        {{-- Email / Username Input --}}
+        {{-- Email / No. WhatsApp Input --}}
         <div>
             <label for="email" class="block text-xs font-semibold text-slate-700 mb-1.5">
-                Alamat Email <span class="text-rose-500">*</span>
+                Email atau No. WhatsApp <span class="text-rose-500">*</span>
             </label>
-            <input type="email" 
+            <input type="text" 
                    id="email" 
                    name="email" 
-                   inputmode="email"
-                   maxlength="30"
+                   maxlength="100"
                    autocomplete="username"
                    value="{{ old('email') }}" 
                    required 
                    autofocus
-                   placeholder="nama@email.com"
+                   placeholder="nama@email.com atau 08..."
                    class="w-full h-11 sm:h-12 px-3.5 rounded-xl border border-slate-300 text-slate-900 placeholder-slate-400 text-sm focus:outline-none focus:border-blue-600 focus:ring-1 focus:ring-blue-600 transition-colors">
             @error('email')
                 <p class="text-rose-500 text-xs mt-1 font-medium">{{ $message }}</p>
@@ -52,7 +51,7 @@
                 <input :type="showPass ? 'text' : 'password'" 
                        id="password" 
                        name="password" 
-                       maxlength="12"
+                       maxlength="64"
                        autocomplete="current-password"
                        required
                        placeholder="Masukkan password"

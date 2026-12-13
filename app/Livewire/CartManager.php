@@ -77,14 +77,19 @@ class CartManager extends Component
 
     public function toggleSelectAll()
     {
+        $pelangganId = Auth::guard('pelanggan')->id();
+        if (! $pelangganId) {
+            return;
+        }
+
         $allIds = $this->carts->pluck('id_cart')->map(fn($id) => (int) $id)->all();
 
         if (count($this->selectedItems) === count($allIds)) {
             $this->selectedItems = [];
-            Cart::where('id_pelanggan', Auth::guard('pelanggan')->id())->update(['selected' => 0]);
+            Cart::where('id_pelanggan', $pelangganId)->update(['selected' => 0]);
         } else {
             $this->selectedItems = $allIds;
-            Cart::where('id_pelanggan', Auth::guard('pelanggan')->id())->update(['selected' => 1]);
+            Cart::where('id_pelanggan', $pelangganId)->update(['selected' => 1]);
         }
 
         unset($this->selectedCarts, $this->selectedCount, $this->selectedTotal);
@@ -92,14 +97,26 @@ class CartManager extends Component
 
     public function toggleSelectItem($id_cart)
     {
+        $pelangganId = Auth::guard('pelanggan')->id();
+        if (! $pelangganId) {
+            return;
+        }
+
         $id_cart = (int) $id_cart;
+        $cart = Cart::where('id_cart', $id_cart)
+            ->where('id_pelanggan', $pelangganId)
+            ->first();
+
+        if (! $cart) {
+            return;
+        }
 
         if (in_array($id_cart, $this->selectedItems)) {
             $this->selectedItems = array_values(array_diff($this->selectedItems, [$id_cart]));
-            Cart::where('id_cart', $id_cart)->update(['selected' => 0]);
+            $cart->update(['selected' => 0]);
         } else {
             $this->selectedItems[] = $id_cart;
-            Cart::where('id_cart', $id_cart)->update(['selected' => 1]);
+            $cart->update(['selected' => 1]);
         }
 
         unset($this->selectedCarts, $this->selectedCount, $this->selectedTotal);
@@ -155,11 +172,12 @@ class CartManager extends Component
 
     public function removeSelected()
     {
-        if (empty($this->selectedItems)) {
+        $pelangganId = Auth::guard('pelanggan')->id();
+        if (! $pelangganId || empty($this->selectedItems)) {
             return;
         }
 
-        Cart::where('id_pelanggan', Auth::guard('pelanggan')->id())
+        Cart::where('id_pelanggan', $pelangganId)
             ->whereIn('id_cart', $this->selectedItems)
             ->delete();
 

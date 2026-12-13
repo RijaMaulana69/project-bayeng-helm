@@ -49,7 +49,7 @@
                    name="nama" 
                    autocomplete="name"
                    value="{{ old('nama') }}" 
-                   maxlength="20"
+                   maxlength="100"
                    required 
                    autofocus
                    placeholder="Masukkan Nama Lengkap"
@@ -89,7 +89,7 @@
                    id="email" 
                    name="email" 
                    inputmode="email"
-                   maxlength="30"
+                   maxlength="100"
                    autocomplete="email"
                    value="{{ old('email') }}" 
                    required 
@@ -111,7 +111,7 @@
                        name="password" 
                        x-model="password"
                        minlength="8"
-                       maxlength="12"
+                       maxlength="64"
                        autocomplete="new-password"
                        required
                        placeholder="Masukkan password"
@@ -149,7 +149,7 @@
                        id="password_confirmation" 
                        name="password_confirmation" 
                        minlength="8"
-                       maxlength="12"
+                       maxlength="64"
                        autocomplete="new-password"
                        required
                        placeholder="Ulangi password"
