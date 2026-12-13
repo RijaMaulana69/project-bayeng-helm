@@ -4,9 +4,13 @@ namespace App\Http\Controllers\Pelanggan;
 
 use App\Http\Controllers\Controller;
 use App\Models\ActivityLog;
+use App\Models\Helm;
 use App\Models\Pesanan;
+use App\Models\Toko;
+use App\Models\VarianHelm;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 
 class PesananController extends Controller
 {
@@ -17,27 +21,39 @@ class PesananController extends Controller
         $query = Pesanan::with(['details.helm'])
             ->where('id_pelanggan', $pelanggan->id_pelanggan);
 
-        // Status filter tabs
+        $validTabs = ['semua', 'menunggu_bayar', 'diproses', 'siap_diambil', 'selesai', 'dibatalkan'];
         $activeTab = $request->query('status', 'semua');
+        if (! in_array($activeTab, $validTabs, true)) {
+            $activeTab = 'semua';
+        }
 
         match ($activeTab) {
             'menunggu_bayar' => $query->where('status', 'pending'),
-            'diproses'       => $query->whereIn('status', ['unpaid_pickup', 'paid', 'processing']),
-            'siap_diambil'   => $query->where('status', 'ready'),
+            'diproses'       => $query->whereIn('status', ['paid', 'processing']),
+            'siap_diambil'   => $query->whereIn('status', ['ready', 'unpaid_pickup']),
             'selesai'        => $query->where('status', 'completed'),
             'dibatalkan'     => $query->where('status', 'cancelled'),
             default          => null,
         };
 
-        $pesanans = $query->orderBy('created_at', 'desc')->paginate(10)->withQueryString();
+        $pesanans = $query->orderByDesc('updated_at')
+            ->orderByDesc('id_pesanan')
+            ->paginate(10)
+            ->withQueryString();
 
-        // Calculate count for each status tab
+        $rawCounts = Pesanan::where('id_pelanggan', $pelanggan->id_pelanggan)
+            ->selectRaw('status, count(*) as total')
+            ->groupBy('status')
+            ->pluck('total', 'status')
+            ->all();
+
         $counts = [
-            'semua'          => Pesanan::where('id_pelanggan', $pelanggan->id_pelanggan)->count(),
-            'menunggu_bayar' => Pesanan::where('id_pelanggan', $pelanggan->id_pelanggan)->where('status', 'pending')->count(),
-            'diproses'       => Pesanan::where('id_pelanggan', $pelanggan->id_pelanggan)->whereIn('status', ['unpaid_pickup', 'paid', 'processing'])->count(),
-            'siap_diambil'   => Pesanan::where('id_pelanggan', $pelanggan->id_pelanggan)->where('status', 'ready')->count(),
-            'selesai'        => Pesanan::where('id_pelanggan', $pelanggan->id_pelanggan)->where('status', 'completed')->count(),
+            'semua'          => array_sum($rawCounts),
+            'menunggu_bayar' => (int) ($rawCounts['pending'] ?? 0),
+            'diproses'       => (int) (($rawCounts['paid'] ?? 0) + ($rawCounts['processing'] ?? 0)),
+            'siap_diambil'   => (int) (($rawCounts['ready'] ?? 0) + ($rawCounts['unpaid_pickup'] ?? 0)),
+            'selesai'        => (int) ($rawCounts['completed'] ?? 0),
+            'dibatalkan'     => (int) ($rawCounts['cancelled'] ?? 0),
         ];
 
         return view('pelanggan.pesanan.index', compact('pesanans', 'activeTab', 'counts'));
@@ -53,8 +69,9 @@ class PesananController extends Controller
         }
 
         $pesanan->load(['details.helm', 'logs']);
+        $toko = Toko::first();
 
-        return view('pelanggan.pesanan.detail', compact('pesanan'));
+        return view('pelanggan.pesanan.detail', compact('pesanan', 'toko'));
     }
 
     public function uploadBukti(Request $request, Pesanan $pesanan)
@@ -88,7 +105,8 @@ class PesananController extends Controller
         $allowedMimes = ['image/jpeg', 'image/png'];
 
         if (!in_array($realMime, $allowedMimes)) {
-            return back()->with('error', 'Jenis file tidak diizinkan! Hanya gambar JPG/PNG yang valid.');
+            $msg = 'Jenis file tidak diizinkan! Hanya gambar JPG/PNG yang valid.';
+            return back()->withErrors(['bukti_bayar' => $msg])->with('error', $msg);
         }
 
         $uploadDir = public_path('uploads/bukti');
@@ -96,28 +114,107 @@ class PesananController extends Controller
             mkdir($uploadDir, 0755, true);
         }
 
-        // Delete old file
-        if ($pesanan->bukti_bayar && file_exists($uploadDir . '/' . $pesanan->bukti_bayar)) {
-            unlink($uploadDir . '/' . $pesanan->bukti_bayar);
-        }
-
-        $filename = 'BUKTI_' . time() . '_' . rand(1000, 9999) . '.' . $file->getClientOriginalExtension();
+        $safeExt = $realMime === 'image/png' ? 'png' : 'jpg';
+        $filename = 'BUKTI_' . time() . '_' . bin2hex(random_bytes(4)) . '.' . $safeExt;
         $file->move($uploadDir, $filename);
 
-        $pesanan->update([
-            'bukti_bayar' => $filename,
-            'status'      => 'paid',
-        ]);
+        $updated = DB::transaction(function () use ($pesanan, $filename, $uploadDir) {
+            $locked = Pesanan::where('id_pesanan', $pesanan->id_pesanan)->lockForUpdate()->firstOrFail();
 
-        $pesanan->logs()->create([
-            'status_dari' => 'pending',
-            'status_ke'   => 'paid',
-            'catatan'     => 'Bukti pembayaran diunggah oleh pelanggan.',
-            'diubah_oleh' => 'pelanggan',
-        ]);
+            if ($locked->status !== 'pending') {
+                return false;
+            }
+
+            if ($locked->bukti_bayar && $locked->bukti_bayar !== $filename && file_exists($uploadDir . '/' . $locked->bukti_bayar)) {
+                @unlink($uploadDir . '/' . $locked->bukti_bayar);
+            }
+
+            // Tetap berstatus 'pending' agar kasir memverifikasi bukti bayar sebelum masuk persiapan
+            $locked->update([
+                'bukti_bayar' => $filename,
+            ]);
+
+            $locked->logs()->create([
+                'status_dari' => 'pending',
+                'status_ke'   => 'pending',
+                'catatan'     => 'Bukti pembayaran dikirim oleh pelanggan. Menunggu verifikasi kasir.',
+                'diubah_oleh' => 'pelanggan',
+            ]);
+
+            return true;
+        });
+
+        if (! $updated) {
+            if (file_exists($uploadDir . '/' . $filename)) {
+                @unlink($uploadDir . '/' . $filename);
+            }
+            return back()->with('error', 'Pesanan sudah diproses dan tidak memerlukan unggah bukti lagi.');
+        }
 
         ActivityLog::log('upload_bukti', "Bukti bayar diunggah untuk pesanan {$pesanan->no_pesanan}", 'pelanggan', $pelanggan->id_pelanggan, $pelanggan->nama);
 
-        return back()->with('success', 'Bukti pembayaran berhasil diunggah! Pesanan akan segera disiapkan oleh kasir.');
+        return back()->with('success', 'Bukti pembayaran berhasil dikirim. Kasir kami akan segera memverifikasi pembayaran Anda.');
+    }
+
+    public function cancel(Pesanan $pesanan)
+    {
+        $pelanggan = Auth::guard('pelanggan')->user();
+
+        if ($pesanan->id_pelanggan !== $pelanggan->id_pelanggan) {
+            abort(403, 'Anda tidak memiliki akses ke pesanan ini.');
+        }
+
+        $result = DB::transaction(function () use ($pesanan, $pelanggan) {
+            $locked = Pesanan::with('details')
+                ->where('id_pesanan', $pesanan->id_pesanan)
+                ->lockForUpdate()
+                ->firstOrFail();
+
+            if (! in_array($locked->status, ['pending', 'unpaid_pickup'], true)) {
+                return [
+                    'ok' => false,
+                    'message' => 'Pesanan yang sudah dibayar, diproses, atau selesai tidak dapat dibatalkan.',
+                ];
+            }
+
+            $statusLama = $locked->status;
+
+            foreach ($locked->details as $detail) {
+                if ($detail->id_varian) {
+                    VarianHelm::where('id_varian', $detail->id_varian)->increment('stok', $detail->qty);
+                    if ($detail->id_helm) {
+                        $totalStokHelm = (int) VarianHelm::where('id_helm', $detail->id_helm)->sum('stok');
+                        Helm::where('id_helm', $detail->id_helm)->update(['stok' => max(0, $totalStokHelm)]);
+                    }
+                } elseif ($detail->id_helm) {
+                    Helm::where('id_helm', $detail->id_helm)->increment('stok', $detail->qty);
+                }
+            }
+
+            $locked->update(['status' => 'cancelled']);
+
+            $locked->logs()->create([
+                'status_dari' => $statusLama,
+                'status_ke'   => 'cancelled',
+                'catatan'     => 'Pesanan dibatalkan oleh pelanggan.',
+                'diubah_oleh' => 'pelanggan',
+            ]);
+
+            ActivityLog::log(
+                'cancel_pesanan_pelanggan',
+                "Pesanan {$locked->no_pesanan} dibatalkan oleh {$pelanggan->nama}",
+                'pelanggan',
+                $pelanggan->id_pelanggan,
+                $pelanggan->nama
+            );
+
+            return ['ok' => true];
+        });
+
+        if (! $result['ok']) {
+            return back()->with('error', $result['message']);
+        }
+
+        return back()->with('success', 'Pesanan berhasil dibatalkan dan stok helm dikembalikan.');
     }
 }

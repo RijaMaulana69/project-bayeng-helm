@@ -70,31 +70,32 @@ class ActivityLog extends Model
         if ($this->user_type === 'user') {
             $roleName = strtolower($this->user?->role?->nama_role ?? '');
             if ($roleName === 'owner') {
-                return 'Pemilik Toko';
+                return 'Pemilik';
             }
             if ($roleName === 'karyawan') {
-                return 'Kasir Gerai';
+                return 'Kasir';
             }
-            return 'Staf Toko';
+            return 'Karyawan';
         }
 
-        return 'Sistem / Tamu';
+        return 'Sistem';
     }
 
     /**
-     * Humanized Indonesian Action Label
+     * Label aktivitas dalam bahasa Indonesia yang ringkas
      */
     public static function labelForAction(string $action): string
     {
         return match($action) {
-            'login_success' => 'Berhasil Masuk',
-            'login_failed' => 'Gagal Masuk',
-            'login_blocked' => 'Diblokir Sistem',
-            'logout' => 'Keluar Sesi',
+            'login_success' => 'Login',
+            'login_failed' => 'Login Gagal',
+            'login_blocked' => 'Login Diblokir',
+            'logout' => 'Logout',
             'checkout' => 'Pesanan Baru',
-            'upload_bukti' => 'Unggah Bukti',
-            'update_status_pesanan' => 'Update Status',
-            'pickup_completed' => 'Serah Terima Helm',
+            'upload_bukti' => 'Upload Bukti Bayar',
+            'update_status_pesanan' => 'Ubah Status Pesanan',
+            'cancel_pesanan_pelanggan', 'cancel_pesanan' => 'Batalkan Pesanan',
+            'pickup_completed' => 'Pesanan Diambil',
             'create_produk' => 'Tambah Produk',
             'update_produk' => 'Ubah Produk',
             'delete_produk' => 'Hapus Produk',
@@ -102,14 +103,20 @@ class ActivityLog extends Model
             'create_user' => 'Tambah Karyawan',
             'update_user' => 'Ubah Karyawan',
             'delete_user' => 'Hapus Karyawan',
-            'export_pdf' => 'Ekspor PDF',
-            'export_csv' => 'Ekspor CSV',
-            'register' => 'Registrasi Akun',
-            'create_kategori', 'update_kategori', 'delete_kategori' => 'Kelola Kategori',
-            'create_merk', 'update_merk', 'delete_merk' => 'Kelola Merk',
-            'create_warna', 'update_warna', 'delete_warna' => 'Kelola Warna',
+            'export_pdf' => 'Unduh PDF',
+            'export_csv' => 'Unduh CSV',
+            'register' => 'Daftar Akun',
+            'create_kategori' => 'Tambah Kategori',
+            'update_kategori' => 'Ubah Kategori',
+            'delete_kategori' => 'Hapus Kategori',
+            'create_merk' => 'Tambah Merk',
+            'update_merk' => 'Ubah Merk',
+            'delete_merk' => 'Hapus Merk',
+            'create_warna' => 'Tambah Warna',
+            'update_warna' => 'Ubah Warna',
+            'delete_warna' => 'Hapus Warna',
             'update_profil' => 'Ubah Profil',
-            'update_pengaturan' => 'Pengaturan Toko',
+            'update_pengaturan' => 'Ubah Pengaturan',
             default => ucwords(str_replace('_', ' ', $action)),
         };
     }

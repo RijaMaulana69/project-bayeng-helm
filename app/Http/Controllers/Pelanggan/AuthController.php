@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Pelanggan;
 
 use App\Http\Controllers\Controller;
+use App\Livewire\CustomerChatWidget;
 use App\Models\ActivityLog;
 use App\Models\Pelanggan;
 use Illuminate\Http\Request;
@@ -21,13 +22,13 @@ class AuthController extends Controller
     {
         // 1. Validasi input dasar
         $request->validate([
-            'email' => 'required|string|max:30',
-            'password' => 'required|string|max:12',
+            'email'    => 'required|string|max:100',
+            'password' => 'required|string|max:64',
         ], [
-            'email.required' => 'Alamat email atau No. WhatsApp wajib diisi.',
-            'email.max' => 'Alamat email atau No. WhatsApp maksimal 30 karakter.',
+            'email.required'    => 'Alamat email atau No. WhatsApp wajib diisi.',
+            'email.max'         => 'Alamat email atau No. WhatsApp maksimal 100 karakter.',
             'password.required' => 'Kata sandi wajib diisi.',
-            'password.max' => 'Kata sandi melebihi batas maksimal 12 karakter.',
+            'password.max'      => 'Kata sandi melebihi batas maksimal 64 karakter.',
         ]);
 
         $loginInput = trim($request->input('email'));
@@ -73,19 +74,21 @@ class AuthController extends Controller
 
         if (Auth::guard('pelanggan')->attempt($credentials, $remember)) {
             RateLimiter::clear($throttleKey);
+            $oldSessionId = $request->session()->getId();
             $request->session()->regenerate();
 
             $pelanggan = Auth::guard('pelanggan')->user();
+            CustomerChatWidget::mergeGuestConversation($oldSessionId, $request->session()->getId(), $pelanggan);
             ActivityLog::log('login_success', "Pelanggan login: {$pelanggan->nama}", 'pelanggan', $pelanggan->id_pelanggan, $pelanggan->nama);
 
-            return redirect()->intended(route('katalog'))->with('success', "Login berhasil! Selamat datang kembali, {$pelanggan->nama}.");
+            return redirect()->intended(route('home'))->with('success', "Login berhasil! Selamat datang kembali, {$pelanggan->nama}.");
         }
 
         RateLimiter::hit($throttleKey, 60);
         ActivityLog::log('login_failed', "Login pelanggan gagal: {$throttleIdentifier}", 'guest', null, $throttleIdentifier);
 
         return back()->withErrors([
-            'email' => 'Alamat email atau kata sandi yang Anda masukkan salah.',
+            'email' => 'Email / No. WhatsApp atau kata sandi yang Anda masukkan salah.',
         ])->withInput($request->only('email'));
     }
 
@@ -119,33 +122,34 @@ class AuthController extends Controller
 
         $request->merge($input);
 
-        // 2. Validasi ketat (nama max 20, email max 30, telepon 10-15 digit angka, password 8-12 karakter)
+        // 2. Validasi ketat (konsisten dengan profil & login)
         $request->validate([
-            'nama' => 'required|string|min:3|max:20',
-            'email' => 'required|email|max:30|unique:pelanggan,email',
-            'telepon' => 'required|string|min:10|max:15|regex:/^[0-9]+$/',
+            'nama' => 'required|string|min:3|max:100',
+            'email' => 'required|email|max:100|unique:pelanggan,email',
+            'telepon' => 'required|string|min:10|max:15|regex:/^[0-9]+$/|unique:pelanggan,telepon',
             'password' => [
                 'required',
                 'confirmed',
                 'min:8',
-                'max:12',
+                'max:64',
                 'regex:/^(?=.*[a-z])(?=.*[A-Z])(?=.*\d).+$/',
             ],
         ], [
             'nama.required' => 'Nama lengkap wajib diisi.',
             'nama.min' => 'Nama lengkap minimal 3 karakter.',
-            'nama.max' => 'Nama lengkap maksimal 20 karakter.',
+            'nama.max' => 'Nama lengkap maksimal 100 karakter.',
             'email.required' => 'Alamat email wajib diisi.',
             'email.email' => 'Format alamat email tidak valid.',
             'email.unique' => 'Alamat email ini sudah terdaftar. Silakan masuk.',
-            'email.max' => 'Alamat email maksimal 30 karakter.',
+            'email.max' => 'Alamat email maksimal 100 karakter.',
             'telepon.required' => 'Nomor WhatsApp / HP wajib diisi.',
             'telepon.min' => 'Nomor WhatsApp minimal 10 digit angka.',
             'telepon.max' => 'Nomor WhatsApp maksimal 15 digit angka.',
             'telepon.regex' => 'Nomor WhatsApp hanya boleh berisi angka.',
+            'telepon.unique' => 'Nomor WhatsApp ini sudah terdaftar. Silakan masuk.',
             'password.required' => 'Kata sandi wajib diisi.',
             'password.min' => 'Kata sandi minimal 8 karakter.',
-            'password.max' => 'Kata sandi maksimal 12 karakter.',
+            'password.max' => 'Kata sandi maksimal 64 karakter.',
             'password.confirmed' => 'Konfirmasi kata sandi tidak cocok.',
             'password.regex' => 'Kata sandi harus mengandung huruf besar, huruf kecil, dan angka.',
         ]);
@@ -160,12 +164,14 @@ class AuthController extends Controller
             'telepon' => $request->telepon,
         ]);
 
+        $oldSessionId = $request->session()->getId();
         Auth::guard('pelanggan')->login($pelanggan);
         $request->session()->regenerate();
 
+        CustomerChatWidget::mergeGuestConversation($oldSessionId, $request->session()->getId(), $pelanggan);
         ActivityLog::log('register', "Pelanggan baru mendaftar: {$pelanggan->nama}", 'pelanggan', $pelanggan->id_pelanggan, $pelanggan->nama);
 
-        return redirect()->intended(route('katalog'))->with('success', "Registrasi berhasil! Selamat datang di Bayeng Putra Helm, {$pelanggan->nama}.");
+        return redirect()->intended(route('home'))->with('success', "Registrasi berhasil! Selamat datang di Bayeng Putra Helm, {$pelanggan->nama}.");
     }
 
     public function logout(Request $request)

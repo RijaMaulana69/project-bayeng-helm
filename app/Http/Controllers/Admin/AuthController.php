@@ -19,8 +19,8 @@ class AuthController extends Controller
     public function login(Request $request)
     {
         $request->validate([
-            'username' => 'required|string',
-            'password' => 'required',
+            'username' => 'required|string|max:100',
+            'password' => 'required|string|max:64',
         ]);
 
         // Rate limiting: max 5 attempts per minute

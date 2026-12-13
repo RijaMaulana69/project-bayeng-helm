@@ -25,10 +25,13 @@ class AppServiceProvider extends ServiceProvider
 
         // View Composer for Admin Layout (Dynamic badges across all admin pages)
         \Illuminate\Support\Facades\View::composer('layouts.admin', function ($view) {
+            $authUser = \Illuminate\Support\Facades\Auth::guard('web')->user();
+            $isOwner = $authUser ? $authUser->isOwner() : false;
+
             $pickupCount = \App\Models\Pesanan::whereIn('status', ['ready', 'unpaid_pickup'])->count();
             $pendingCount = \App\Models\Pesanan::where('status', 'pending')->count();
             $criticalStockCount = \App\Models\VarianHelm::where('stok', '<=', 3)->count();
-            $chatUnreadCount = \Illuminate\Support\Facades\Schema::hasTable('chat_percakapan')
+            $chatUnreadCount = (!$isOwner && \Illuminate\Support\Facades\Schema::hasTable('chat_percakapan'))
                 ? (int) \App\Models\ChatPercakapan::sum('unread_karyawan')
                 : 0;
 
@@ -38,6 +41,17 @@ class AppServiceProvider extends ServiceProvider
                 'nav_transaksi_count' => $pickupCount + $pendingCount,
                 'nav_critical_stock_count' => $criticalStockCount,
                 'nav_chat_unread_count' => $chatUnreadCount,
+            ]);
+        });
+
+        // View Composer for Customer Storefront Layout (Toko)
+        \Illuminate\Support\Facades\View::composer('layouts.pelanggan', function ($view) {
+            $navToko = \Illuminate\Support\Facades\Schema::hasTable('toko')
+                ? \App\Models\Toko::first()
+                : null;
+
+            $view->with([
+                'nav_toko' => $navToko,
             ]);
         });
 
