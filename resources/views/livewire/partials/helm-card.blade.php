@@ -20,7 +20,7 @@
 <div class="bh-card group bg-white border border-slate-200/90 hover:border-blue-400 rounded-xl overflow-hidden flex flex-col h-full">
     {{-- Foto Produk + Badge + Tombol Quick View --}}
     <div class="bh-card-media bg-slate-50 relative overflow-hidden">
-        <a href="{{ route('katalog.detail', $helm->id_helm) }}" class="block w-full h-full">
+        <a href="{{ route('katalog.detail', $helm->id_helm) }}" wire:navigate class="block w-full h-full">
             <img src="{{ $helm->gambar_url }}"
                  alt="{{ $helm->nama_helm }}"
                  loading="lazy"
@@ -50,7 +50,7 @@
     </div>
 
     {{-- Detail Singkat --}}
-    <a href="{{ route('katalog.detail', $helm->id_helm) }}" class="bh-card-body flex flex-col flex-1 justify-between">
+    <a href="{{ route('katalog.detail', $helm->id_helm) }}" wire:navigate class="bh-card-body flex flex-col flex-1 justify-between">
         <div class="bh-card-stack">
             <div class="flex items-center justify-between gap-1">
                 @if($helm->merk)

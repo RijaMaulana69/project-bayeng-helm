@@ -189,7 +189,7 @@
                     </p>
                 </div>
 
-                <a href="{{ route('admin.pesanan.index', ['status' => 'ready']) }}"
+                <a href="{{ route('admin.pesanan.index', ['status' => 'ready']) }}" wire:navigate
                    class="text-xs font-semibold text-blue-600 hover:text-blue-700 inline-flex items-center gap-1 shrink-0 pt-0.5 transition-colors">
                     <span>Lihat Semua</span>
                     <i class="fa-solid fa-chevron-right text-[10px]"></i>
@@ -229,7 +229,7 @@
                                 $isCashOnPickup = ($pesanan->status === 'unpaid_pickup' || $pesanan->metode_bayar === 'tunai');
                                 $customerName = $pesanan->pelanggan->nama ?? ($pesanan->penerima ?? 'Pelanggan');
                             @endphp
-                            <a href="{{ route('admin.pesanan.show', $pesanan->id_pesanan) }}"
+                            <a href="{{ route('admin.pesanan.show', $pesanan->id_pesanan) }}" wire:navigate
                                @if($tabKey === 'all') x-show="showAllRows || {{ $idx }} < 6" @if($idx >= 6) x-cloak @endif @endif
                                class="px-4 py-3 flex items-center justify-between gap-3 hover:bg-slate-50/80 active:bg-slate-100/60 transition-colors group">
                                 <div class="flex items-center gap-3 min-w-0 flex-1">
@@ -303,7 +303,7 @@
                                 </span>
                             @endif
 
-                            <a href="{{ $cfg['url'] }}"
+                            <a href="{{ $cfg['url'] }}" wire:navigate
                                class="font-semibold text-blue-600 hover:text-blue-700 inline-flex items-center gap-1 ml-auto shrink-0">
                                 <span>Lihat Semua ({{ number_format($cfg['count'], 0, ',', '.') }})</span>
                                 <i class="fa-solid fa-arrow-right text-[10px]"></i>
@@ -340,7 +340,7 @@
                     </p>
                 </div>
 
-                <a href="{{ route('admin.stok.index', ['stok_filter' => 'kritis_habis']) }}"
+                <a href="{{ route('admin.stok.index', ['stok_filter' => 'kritis_habis']) }}" wire:navigate
                    class="text-xs font-semibold text-blue-600 hover:text-blue-700 inline-flex items-center gap-1 shrink-0 pt-0.5 transition-colors">
                     <span>Lihat Stok</span>
                     <i class="fa-solid fa-chevron-right text-[10px]"></i>
@@ -376,7 +376,7 @@
                                 })->join(', ');
                                 $extraVariansCount = max(0, $helm->varians->count() - 2);
                             @endphp
-                            <a href="{{ route('admin.stok.index', ['search' => $helm->nama_helm, 'stok_filter' => $cfg['stok_filter']]) }}"
+                            <a href="{{ route('admin.stok.index', ['search' => $helm->nama_helm, 'stok_filter' => $cfg['stok_filter']]) }}" wire:navigate
                                class="px-4 py-3 flex items-center justify-between gap-3 hover:bg-slate-50/80 active:bg-slate-100/60 transition-colors group">
                                 <div class="flex items-center gap-3 min-w-0 flex-1">
                                     <div class="w-10 h-10 rounded-lg bg-slate-50 border border-slate-200/70 overflow-hidden shrink-0">
@@ -438,7 +438,7 @@
                         <span class="text-slate-500 tabular-nums">
                             {{ $cfg['items']->count() }} dari {{ number_format($cfg['model_count'], 0, ',', '.') }} model
                         </span>
-                        <a href="{{ route('admin.stok.index', ['stok_filter' => $cfg['stok_filter']]) }}"
+                        <a href="{{ route('admin.stok.index', ['stok_filter' => $cfg['stok_filter']]) }}" wire:navigate
                            class="font-semibold text-blue-600 hover:text-blue-700 inline-flex items-center gap-1 ml-auto shrink-0">
                             <span>Isi Stok ({{ number_format($cfg['variant_count'], 0, ',', '.') }})</span>
                             <i class="fa-solid fa-arrow-right text-[10px]"></i>
@@ -677,8 +677,7 @@
     <section class="bg-white rounded-xl border border-slate-200/90 shadow-2xs overflow-hidden">
         <div class="dash-grid-3">
             {{-- Nilai Stok --}}
-            <a href="{{ route('admin.produk.index') }}"
-               class="px-4 py-3 sm:py-3.5 flex items-center justify-between gap-3 hover:bg-slate-50/70 transition-colors group">
+            <div class="px-4 py-3 sm:py-3.5 flex items-center justify-between gap-3">
                 <div class="min-w-0">
                     <p class="text-xs font-medium text-slate-500">Nilai Stok</p>
                     <p class="text-[11px] text-slate-400 md:hidden mt-0.5 tabular-nums">
@@ -691,17 +690,13 @@
                         {{ number_format($total_produk, 0, ',', '.') }} produk &middot; {{ number_format($owner_total_stok_fisik, 0, ',', '.') }} pcs
                     </p>
                 </div>
-                <div class="flex items-center gap-2 shrink-0">
-                    <span class="md:hidden text-sm font-bold text-slate-900 tabular-nums">
-                        {{ format_rupiah($owner_nilai_stok) }}
-                    </span>
-                    <i class="fa-solid fa-chevron-right text-[10px] text-slate-300 group-hover:text-slate-500 transition-colors"></i>
-                </div>
-            </a>
+                <span class="md:hidden text-sm font-bold text-slate-900 tabular-nums shrink-0">
+                    {{ format_rupiah($owner_nilai_stok) }}
+                </span>
+            </div>
 
             {{-- Barang Masuk --}}
-            <a href="{{ route('admin.produk.index', ['tab' => 'barang-masuk', 'period' => 'this_month']) }}"
-               class="px-4 py-3 sm:py-3.5 flex items-center justify-between gap-3 hover:bg-slate-50/70 transition-colors group">
+            <div class="px-4 py-3 sm:py-3.5 flex items-center justify-between gap-3">
                 @php
                     $bmMainText = $owner_restok_bulan_nilai > 0
                         ? format_rupiah($owner_restok_bulan_nilai)
@@ -722,17 +717,13 @@
                         {{ $bmSubText }}
                     </p>
                 </div>
-                <div class="flex items-center gap-2 shrink-0">
-                    <span class="md:hidden text-sm font-bold text-slate-900 tabular-nums">
-                        {{ $bmMainText }}
-                    </span>
-                    <i class="fa-solid fa-chevron-right text-[10px] text-slate-300 group-hover:text-slate-500 transition-colors"></i>
-                </div>
-            </a>
+                <span class="md:hidden text-sm font-bold text-slate-900 tabular-nums shrink-0">
+                    {{ $bmMainText }}
+                </span>
+            </div>
 
             {{-- Pesanan Aktif --}}
-            <a href="{{ route('admin.owner.transaksi-karyawan.index', ['status' => 'aktif', 'period' => 'all']) }}"
-               class="px-4 py-3 sm:py-3.5 flex items-center justify-between gap-3 hover:bg-slate-50/70 transition-colors group">
+            <div class="px-4 py-3 sm:py-3.5 flex items-center justify-between gap-3">
                 <div class="min-w-0">
                     <p class="text-xs font-medium text-slate-500">Pesanan Aktif</p>
                     <p class="text-[11px] text-slate-400 md:hidden mt-0.5 tabular-nums">
@@ -745,13 +736,10 @@
                         {{ $owner_pesanan_aktif_count > 0 ? format_rupiah($owner_pesanan_aktif_nilai) : 'Tidak ada' }}
                     </p>
                 </div>
-                <div class="flex items-center gap-2 shrink-0">
-                    <span class="md:hidden text-sm font-bold text-slate-900 tabular-nums">
-                        {{ number_format($owner_pesanan_aktif_count, 0, ',', '.') }} pesanan
-                    </span>
-                    <i class="fa-solid fa-chevron-right text-[10px] text-slate-300 group-hover:text-slate-500 transition-colors"></i>
-                </div>
-            </a>
+                <span class="md:hidden text-sm font-bold text-slate-900 tabular-nums shrink-0">
+                    {{ number_format($owner_pesanan_aktif_count, 0, ',', '.') }} pesanan
+                </span>
+            </div>
         </div>
     </section>
 
@@ -760,13 +748,6 @@
         <div class="flex items-center justify-between gap-2.5">
             <div class="flex flex-wrap items-center gap-2 min-w-0">
                 <h2 class="text-sm font-bold text-slate-900">Penjualan</h2>
-
-                @if ($period_growth_pct !== null && $period_comp_label)
-                    <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-semibold tabular-nums {{ $period_growth_pct >= 0 ? 'bg-emerald-50 text-emerald-700' : 'bg-rose-50 text-rose-700' }}">
-                        <i class="fa-solid {{ $period_growth_pct >= 0 ? 'fa-arrow-trend-up' : 'fa-arrow-trend-down' }} text-[10px]"></i>
-                        <span>{{ $period_growth_pct >= 0 ? '+' : '' }}{{ number_format($period_growth_pct, 1, ',', '.') }}% vs {{ $period_comp_label }}</span>
-                    </span>
-                @endif
             </div>
 
             {{-- Mobile: Dropdown Periode Clean --}}
@@ -794,7 +775,7 @@
                      x-transition:leave-end="opacity-0 scale-95"
                      class="absolute right-0 mt-1.5 w-40 bg-white rounded-xl border border-slate-200 shadow-lg p-1 z-40 space-y-0.5">
                     @foreach ($ownerPeriods as $key => $label)
-                        <a href="{{ route('admin.dashboard', ['period' => $key]) }}"
+                        <a href="{{ route('admin.dashboard', ['period' => $key]) }}" wire:navigate
                            @click="periodOpen = false"
                            class="flex items-center justify-between px-2.5 py-2 rounded-lg text-xs transition-colors {{ $selected_period === $key ? 'bg-slate-100 text-slate-900 font-semibold' : 'text-slate-600 hover:bg-slate-50 font-medium' }}">
                             <span>{{ $label }}</span>
@@ -809,7 +790,7 @@
             {{-- Desktop: Segmented Periode --}}
             <div class="hidden sm:inline-flex items-center gap-1 p-1 bg-slate-200/60 rounded-xl shrink-0">
                 @foreach ($ownerPeriods as $key => $label)
-                    <a href="{{ route('admin.dashboard', ['period' => $key]) }}"
+                    <a href="{{ route('admin.dashboard', ['period' => $key]) }}" wire:navigate
                        class="px-2.5 py-1.5 rounded-lg text-xs whitespace-nowrap transition-all {{ $selected_period === $key ? 'bg-white text-slate-900 font-bold shadow-2xs' : 'text-slate-600 hover:text-slate-900 font-medium' }}">
                         {{ $label }}
                     </a>
@@ -903,7 +884,7 @@
                         </div>
                     @endif
 
-                    <a href="{{ $period_report_url }}"
+                    <a href="{{ $period_report_url }}" wire:navigate
                        class="text-xs font-semibold text-blue-600 hover:text-blue-700 inline-flex items-center gap-1 transition-colors shrink-0">
                         <span>Laporan</span>
                         <i class="fa-solid fa-chevron-right text-[10px]"></i>
@@ -940,7 +921,7 @@
                 <div class="flex items-center justify-between gap-2">
                     <h3 class="text-sm font-bold text-slate-900">Transaksi Terbaru</h3>
                     <a :href="moreUrls[orderTab]"
-                       href="{{ route('admin.owner.transaksi-karyawan.index') }}"
+                       href="{{ route('admin.owner.transaksi-karyawan.index') }}" wire:navigate
                        class="sm:hidden text-xs font-semibold text-blue-600 hover:text-blue-700 inline-flex items-center gap-1 transition-colors shrink-0">
                         <span>Semua</span>
                         <i class="fa-solid fa-chevron-right text-[10px]"></i>
@@ -960,7 +941,7 @@
                     </div>
 
                     <a :href="moreUrls[orderTab]"
-                       href="{{ route('admin.owner.transaksi-karyawan.index') }}"
+                       href="{{ route('admin.owner.transaksi-karyawan.index') }}" wire:navigate
                        class="hidden sm:inline-flex text-xs font-semibold text-blue-600 hover:text-blue-700 items-center gap-1 transition-colors shrink-0">
                         <span>Semua</span>
                         <i class="fa-solid fa-chevron-right text-[10px]"></i>
@@ -984,7 +965,7 @@
                                     && $pesanan->batas_ambil
                                     && $pesanan->batas_ambil->lt(today());
                             @endphp
-                            <a href="{{ route('admin.owner.transaksi-karyawan.show', $pesanan->id_pesanan) }}"
+                            <a href="{{ route('admin.owner.transaksi-karyawan.show', $pesanan->id_pesanan) }}" wire:navigate
                                class="px-4 py-3 flex items-center justify-between gap-3 hover:bg-slate-50/70 transition-colors group">
                                 <div class="min-w-0 space-y-1 flex-1">
                                     <div class="flex items-center gap-1.5 flex-wrap">
@@ -1050,7 +1031,7 @@
                         @endif
                     </div>
                     <a :href="kelolaUrls[stokTab]"
-                       href="{{ route('admin.produk.index', ['stok_filter' => 'kritis_habis']) }}"
+                       href="{{ route('admin.produk.index', ['stok_filter' => 'kritis_habis']) }}" wire:navigate
                        class="sm:hidden text-xs font-semibold text-blue-600 hover:text-blue-700 inline-flex items-center gap-1 shrink-0">
                         <span>Kelola</span>
                         <i class="fa-solid fa-chevron-right text-[10px]"></i>
@@ -1070,7 +1051,7 @@
                     </div>
 
                     <a :href="kelolaUrls[stokTab]"
-                       href="{{ route('admin.produk.index', ['stok_filter' => 'kritis_habis']) }}"
+                       href="{{ route('admin.produk.index', ['stok_filter' => 'kritis_habis']) }}" wire:navigate
                        class="hidden sm:inline-flex text-xs font-semibold text-blue-600 hover:text-blue-700 items-center gap-1 transition-colors shrink-0">
                         <span>Kelola</span>
                         <i class="fa-solid fa-chevron-right text-[10px]"></i>
@@ -1091,7 +1072,7 @@
                                     : '-';
                                 $otherVarians = max(0, $helm->varians->count() - 1);
                             @endphp
-                            <a href="{{ route('admin.produk.edit', $helm->id_helm) }}"
+                            <a href="{{ route('admin.produk.edit', $helm->id_helm) }}" wire:navigate
                                class="px-4 py-3 flex items-center gap-3 hover:bg-slate-50/70 transition-colors group">
                                 <div class="w-9 h-9 rounded-lg bg-slate-50 border border-slate-200/80 overflow-hidden shrink-0">
                                     @if ($helm->gambar_url)
@@ -1135,7 +1116,7 @@
 
             <div class="px-4 py-2.5 bg-slate-50/70 border-t border-slate-100 flex items-center justify-between text-xs text-slate-500">
                 <span class="tabular-nums">{{ number_format($varian_habis_count, 0, ',', '.') }} habis &middot; {{ number_format($varian_menipis_count, 0, ',', '.') }} menipis</span>
-                <a href="{{ route('admin.produk.index', ['tab' => 'barang-masuk']) }}"
+                <a href="{{ route('admin.produk.index', ['tab' => 'barang-masuk']) }}" wire:navigate
                    class="font-semibold text-blue-600 hover:text-blue-700 inline-flex items-center gap-1 shrink-0">
                     <span>Barang Masuk</span>
                     <i class="fa-solid fa-arrow-right text-[10px]"></i>

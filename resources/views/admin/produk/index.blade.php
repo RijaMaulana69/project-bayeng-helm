@@ -21,13 +21,13 @@
     {{-- 1. Toolbar Atas: Segmented Tabs & Tombol Tambah --}}
     <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
         <div class="inline-flex p-1 bg-slate-200/60 rounded-xl w-full sm:w-auto">
-            <a href="{{ route('admin.produk.index') }}"
+            <a href="{{ route('admin.produk.index') }}" wire:navigate
                class="flex-1 sm:flex-none px-3.5 py-1.5 rounded-lg text-xs whitespace-nowrap transition-all inline-flex items-center justify-center gap-1.5 {{ $tab === 'produk' ? 'bg-white text-slate-900 font-bold shadow-2xs' : 'text-slate-600 hover:text-slate-900 font-medium' }}">
                 <span>Daftar Produk</span>
                 <span class="text-[11px] tabular-nums {{ $tab === 'produk' ? 'text-slate-500' : 'text-slate-400' }}">({{ number_format($totalProduk, 0, ',', '.') }})</span>
             </a>
 
-            <a href="{{ route('admin.produk.index', ['tab' => 'barang-masuk']) }}"
+            <a href="{{ route('admin.produk.index', ['tab' => 'barang-masuk']) }}" wire:navigate
                class="flex-1 sm:flex-none px-3.5 py-1.5 rounded-lg text-xs whitespace-nowrap transition-all inline-flex items-center justify-center gap-1.5 {{ $tab === 'barang-masuk' ? 'bg-white text-slate-900 font-bold shadow-2xs' : 'text-slate-600 hover:text-slate-900 font-medium' }}">
                 <span>Barang Masuk</span>
                 @if(($totalBarangMasuk ?? 0) > 0)
@@ -37,7 +37,7 @@
         </div>
 
         @if ($tab === 'produk')
-            <a href="{{ route('admin.produk.create') }}"
+            <a href="{{ route('admin.produk.create') }}" wire:navigate
                class="h-9 px-3.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold inline-flex items-center justify-center gap-1.5 shadow-2xs transition-colors shrink-0">
                 <i class="fa-solid fa-plus text-[10px]"></i>
                 <span>Tambah Produk</span>
@@ -109,7 +109,7 @@
                             $tabParams['stok_filter'] = $st['id'];
                         }
                     @endphp
-                    <a href="{{ route('admin.produk.index', $tabParams) }}"
+                    <a href="{{ route('admin.produk.index', $tabParams) }}" wire:navigate
                        class="px-3 py-1.5 rounded-lg text-xs whitespace-nowrap transition-colors inline-flex items-center gap-1.5 shrink-0 {{ $isActive ? 'bg-slate-900 text-white font-semibold shadow-2xs' : 'bg-white text-slate-600 hover:text-slate-900 hover:bg-slate-100 border border-slate-200/80 font-medium' }}">
                         <span>{{ $st['label'] }}</span>
                         <span class="text-[11px] tabular-nums {{ $isActive ? 'text-slate-300' : 'text-slate-400' }}">

@@ -66,7 +66,7 @@
                         'search'       => $search ?: null,
                     ]);
                 @endphp
-                <a href="{{ route('admin.owner.transaksi-karyawan.index', $tabParams) }}"
+                <a href="{{ route('admin.owner.transaksi-karyawan.index', $tabParams) }}" wire:navigate
                    class="flex-1 sm:flex-none px-3.5 py-1.5 rounded-lg text-xs whitespace-nowrap transition-all inline-flex items-center justify-center gap-1.5 {{ $isStatusActive ? 'bg-white text-slate-900 font-bold shadow-2xs' : 'text-slate-600 hover:text-slate-900 font-medium' }}">
                     <span>{{ $sLabel }}</span>
                     <span class="text-[11px] tabular-nums {{ $isStatusActive ? 'text-slate-500' : 'text-slate-400' }}">({{ number_format($countVal, 0, ',', '.') }})</span>
@@ -89,7 +89,7 @@
                         'search'       => $search ?: null,
                     ]);
                 @endphp
-                <a href="{{ route('admin.owner.transaksi-karyawan.index', $periodParams) }}"
+                <a href="{{ route('admin.owner.transaksi-karyawan.index', $periodParams) }}" wire:navigate
                    class="px-3 py-1.5 rounded-lg text-xs whitespace-nowrap transition-colors shrink-0 {{ $isPeriodActive ? 'bg-slate-900 text-white font-semibold' : 'bg-slate-100 text-slate-600 hover:bg-slate-200 hover:text-slate-900 font-medium' }}">
                     {{ $pLabel }}
                 </a>

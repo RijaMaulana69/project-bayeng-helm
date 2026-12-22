@@ -18,8 +18,8 @@
     @if (file_exists(public_path('build/manifest.json')) || file_exists(public_path('hot')))
         @vite(['resources/css/app.css', 'resources/js/app.js'])
     @else
-        <script src="https://cdn.tailwindcss.com"></script>
-        <script>
+        <script src="https://cdn.tailwindcss.com" data-navigate-once></script>
+        <script data-navigate-once>
             tailwind.config = {
                 theme: {
                     extend: {
@@ -46,7 +46,7 @@
     @endif
 
     {{-- SweetAlert2 --}}
-    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11" data-navigate-once></script>
 
     <style>
         body { 
@@ -655,7 +655,7 @@
 
                 {{-- Kiri: Brand & Navigasi --}}
                 <div class="flex items-center gap-5 shrink-0">
-                    <a href="{{ route('home') }}" class="flex items-center gap-2.5">
+                    <a href="{{ route('home') }}" wire:navigate class="flex items-center gap-2.5">
                         <div class="flex items-center justify-center w-8 h-8 md:w-9 md:h-9 text-white bg-blue-600 rounded-xl shadow-2xs">
                             <i class="text-sm fa-solid fa-helmet-safety"></i>
                         </div>
@@ -668,8 +668,8 @@
                     </a>
 
                     <nav class="hidden md:flex items-center gap-4 lg:gap-5 text-xs font-semibold">
-                        <a href="{{ route('home') }}" class="transition-colors {{ request()->routeIs('home') ? 'text-blue-600' : 'text-slate-600 hover:text-slate-900' }}">Beranda</a>
-                        <a href="{{ route('katalog') }}" class="transition-colors {{ request()->routeIs('katalog*') ? 'text-blue-600' : 'text-slate-600 hover:text-slate-900' }}">Katalog</a>
+                        <a href="{{ route('home') }}" wire:navigate class="transition-colors {{ request()->routeIs('home') ? 'text-blue-600' : 'text-slate-600 hover:text-slate-900' }}">Beranda</a>
+                        <a href="{{ route('katalog') }}" wire:navigate class="transition-colors {{ request()->routeIs('katalog*') ? 'text-blue-600' : 'text-slate-600 hover:text-slate-900' }}">Katalog</a>
                     </nav>
                 </div>
 
@@ -699,7 +699,7 @@
                     @auth('pelanggan')
                         @livewire('notification-dropdown')
 
-                        <a href="{{ route('pelanggan.cart') }}" class="relative text-slate-500 hover:text-blue-600 transition-colors" title="Keranjang Belanja">
+                        <a href="{{ route('pelanggan.cart') }}" wire:navigate class="relative text-slate-500 hover:text-blue-600 transition-colors" title="Keranjang Belanja">
                             @livewire('cart-counter')
                         </a>
 
@@ -720,11 +720,11 @@
                                  x-transition:enter-start="opacity-0 scale-95"
                                  x-transition:enter-end="opacity-100 scale-100"
                                  class="absolute right-0 z-50 w-48 mt-2 overflow-hidden bg-white border border-slate-200/90 rounded-2xl shadow-xl py-1">
-                                <a href="{{ route('pelanggan.profil') }}" class="flex items-center gap-2.5 px-4 py-2.5 text-xs font-semibold text-slate-700 hover:bg-slate-50">
+                                <a href="{{ route('pelanggan.profil') }}" wire:navigate class="flex items-center gap-2.5 px-4 py-2.5 text-xs font-semibold text-slate-700 hover:bg-slate-50">
                                     <i class="fa-regular fa-user text-slate-400 w-3.5 text-center"></i>
                                     <span>Profil Saya</span>
                                 </a>
-                                <a href="{{ route('pelanggan.pesanan') }}" class="flex items-center gap-2.5 px-4 py-2.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 border-b border-slate-100">
+                                <a href="{{ route('pelanggan.pesanan') }}" wire:navigate class="flex items-center gap-2.5 px-4 py-2.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 border-b border-slate-100">
                                     <i class="fa-solid fa-receipt text-slate-400 w-3.5 text-center"></i>
                                     <span>Pesanan Saya</span>
                                 </a>
@@ -841,25 +841,25 @@
                       class="pointer-events-none absolute inset-y-0 left-0 w-1/4 rounded-full"
                       :style="`transform: translateX(${idx * 100}%); transition: ${animated ? 'transform 340ms cubic-bezier(0.22, 1, 0.36, 1)' : 'none'}; background-color: rgba(37, 99, 235, 0.10); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.75);`"></span>
 
-                <a href="{{ route('home') }}"
+                <a href="{{ route('home') }}" wire:navigate
                    @click="saveOrigin()"
                    class="relative z-10 flex flex-col items-center justify-center gap-0.5 py-1.5 px-1 rounded-full text-[10px] tracking-tight leading-none transition-all duration-200 active:scale-95 {{ $isCustHome ? 'text-blue-600 font-semibold' : 'text-slate-500 font-medium hover:text-zinc-800' }}">
                     <i class="fa-solid fa-house text-[14px] transition-transform duration-200 {{ $isCustHome ? 'scale-105' : '' }}"></i>
                     <span>Beranda</span>
                 </a>
-                <a href="{{ route('katalog') }}"
+                <a href="{{ route('katalog') }}" wire:navigate
                    @click="saveOrigin()"
                    class="relative z-10 flex flex-col items-center justify-center gap-0.5 py-1.5 px-1 rounded-full text-[10px] tracking-tight leading-none transition-all duration-200 active:scale-95 {{ $isCustKatalog ? 'text-blue-600 font-semibold' : 'text-slate-500 font-medium hover:text-zinc-800' }}">
                     <i class="fa-solid fa-compass text-[14px] transition-transform duration-200 {{ $isCustKatalog ? 'scale-105' : '' }}"></i>
                     <span>Katalog</span>
                 </a>
-                <a href="{{ route('pelanggan.pesanan') }}"
+                <a href="{{ route('pelanggan.pesanan') }}" @if(auth('pelanggan')->check()) wire:navigate @endif
                    @click="saveOrigin()"
                    class="relative z-10 flex flex-col items-center justify-center gap-0.5 py-1.5 px-1 rounded-full text-[10px] tracking-tight leading-none transition-all duration-200 active:scale-95 {{ $isCustPesanan ? 'text-blue-600 font-semibold' : 'text-slate-500 font-medium hover:text-zinc-800' }}">
                     <i class="fa-solid fa-receipt text-[14px] transition-transform duration-200 {{ $isCustPesanan ? 'scale-105' : '' }}"></i>
                     <span>Pesanan Saya</span>
                 </a>
-                <a href="{{ auth('pelanggan')->check() ? route('pelanggan.profil') : route('pelanggan.login') }}"
+                <a href="{{ auth('pelanggan')->check() ? route('pelanggan.profil') : route('pelanggan.login') }}" @if(auth('pelanggan')->check()) wire:navigate @endif
                    @click="saveOrigin()"
                    class="relative z-10 flex flex-col items-center justify-center gap-0.5 py-1.5 px-1 rounded-full text-[10px] tracking-tight leading-none transition-all duration-200 active:scale-95 {{ $isCustProfil ? 'text-blue-600 font-semibold' : 'text-slate-500 font-medium hover:text-zinc-800' }}">
                     <i class="fa-solid fa-user text-[14px] transition-transform duration-200 {{ $isCustProfil ? 'scale-105' : '' }}"></i>
@@ -891,8 +891,8 @@
             <div class="col-span-3 space-y-3">
                 <p class="font-bold text-white text-[11px] uppercase tracking-wider">Layanan Pelanggan</p>
                 <ul class="space-y-2 text-[11px]">
-                    <li><a href="{{ route('katalog') }}" class="hover:text-white transition-colors">Katalog Helm</a></li>
-                    <li><a href="{{ route('pelanggan.pesanan') }}" class="hover:text-white transition-colors">Pesanan Saya</a></li>
+                    <li><a href="{{ route('katalog') }}" wire:navigate class="hover:text-white transition-colors">Katalog Helm</a></li>
+                    <li><a href="{{ route('pelanggan.pesanan') }}" @if(auth('pelanggan')->check()) wire:navigate @endif class="hover:text-white transition-colors">Pesanan Saya</a></li>
                     <li><a href="{{ route('home') }}#lokasi-gerai" class="hover:text-white transition-colors">Lokasi &amp; Jam Buka Gerai</a></li>
                     <li><button type="button" @click="$dispatch('open-store-chat')" class="hover:text-white transition-colors cursor-pointer">Chat dengan Kasir</button></li>
                 </ul>
@@ -938,14 +938,8 @@
         </div>
     </footer>
 
-    {{-- Toast --}}
-    @if(session('success'))
-        <script>
-            document.addEventListener('DOMContentLoaded', function() {
-                Swal.fire({ toast: true, position: 'top-end', icon: 'success', title: {{ \Illuminate\Support\Js::from(session('success')) }}, showConfirmButton: false, timer: 3000, timerProgressBar: true });
-            });
-        </script>
-    @endif
+    {{-- Global Flash Toast (Sonner-style Alpine + Tailwind) --}}
+    @include('partials.flash-toast', ['topOffset' => 'top-16'])
 
     {{-- Quick View Modal Global --}}
     @livewire('quick-view-helm')

@@ -54,11 +54,6 @@
                         </span>
                     @endif
                 </div>
-
-                <a href="{{ route('pelanggan.pesanan') }}"
-                   class="text-xs font-semibold text-blue-600 hover:text-blue-700 transition-colors shrink-0">
-                    Lihat semua
-                </a>
             </div>
 
             {{-- Loading Indikator Saat Pertama Kali Dibuka --}}
@@ -127,7 +122,7 @@
                                 'title'      => 'Menunggu konfirmasi',
                                 'titleClass' => 'text-amber-700',
                                 'dotClass'   => 'bg-amber-500',
-                                'note'       => 'Bukti bayar sedang dicek kasir',
+                                'note'       => 'Bukti sedang dicek',
                                 'code'       => null,
                                 'rowBg'      => '',
                             ]
@@ -135,7 +130,7 @@
                                 'title'      => 'Menunggu pembayaran',
                                 'titleClass' => 'text-amber-700',
                                 'dotClass'   => 'bg-amber-500',
-                                'note'       => 'Total ' . format_rupiah($order->grand_total),
+                                'note'       => format_rupiah($order->grand_total),
                                 'code'       => null,
                                 'rowBg'      => 'bg-blue-50/20',
                             ],
@@ -143,7 +138,7 @@
                             'title'      => 'Pembayaran diterima',
                             'titleClass' => 'text-sky-700',
                             'dotClass'   => null,
-                            'note'       => 'Pesanan segera disiapkan',
+                            'note'       => 'Segera disiapkan',
                             'code'       => null,
                             'rowBg'      => '',
                         ],
@@ -167,7 +162,7 @@
                             'title'      => 'Dibatalkan',
                             'titleClass' => 'text-rose-700',
                             'dotClass'   => null,
-                            'note'       => $order->no_pesanan,
+                            'note'       => null,
                             'code'       => null,
                             'rowBg'      => '',
                         ],
@@ -175,15 +170,14 @@
                             'title'      => $order->status_label,
                             'titleClass' => 'text-slate-800',
                             'dotClass'   => null,
-                            'note'       => $order->no_pesanan,
+                            'note'       => null,
                             'code'       => null,
                             'rowBg'      => '',
                         ],
                     };
                 @endphp
 
-                <a href="{{ route('pelanggan.pesanan.detail', $order->id_pesanan) }}"
-                   class="px-4 py-3 flex items-start gap-3 hover:bg-slate-50 active:bg-slate-100 transition-colors {{ $notifMeta['rowBg'] }}">
+                <div class="px-4 py-3 flex items-start gap-3 {{ $notifMeta['rowBg'] }}">
 
                     <div class="w-11 h-11 rounded-xl bg-slate-50 border border-slate-200/80 overflow-hidden shrink-0 flex items-center justify-center">
                         @if($firstItem && $firstItem->helm && $firstItem->helm->gambar_url)
@@ -225,7 +219,7 @@
                             </div>
                         @endif
                     </div>
-                </a>
+                </div>
             @empty
                 <div class="py-10 px-5 text-center space-y-2">
                     <div class="w-10 h-10 rounded-full bg-slate-100 text-slate-400 flex items-center justify-center mx-auto text-sm">

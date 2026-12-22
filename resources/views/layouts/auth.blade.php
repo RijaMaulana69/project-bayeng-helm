@@ -4,6 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0">
     <meta name="csrf-token" content="{{ csrf_token() }}">
+    <meta name="robots" content="noindex, nofollow">
     <title>@yield('title', 'Autentikasi') - Bayeng Putra Helm</title>
 
     {{-- Fonts: Plus Jakarta Sans (UI) & JetBrains Mono (Kode Pickup/Order) --}}
@@ -53,6 +54,7 @@
             font-family: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
             -webkit-tap-highlight-color: transparent;
         }
+        [x-cloak] { display: none !important; }
     </style>
 
     @livewireStyles
@@ -65,37 +67,8 @@
         @yield('content')
     </main>
 
-    {{-- SweetAlert2 Flash Notifications --}}
-    @if(session('success'))
-        <script>
-            document.addEventListener('DOMContentLoaded', function() {
-                Swal.fire({
-                    toast: true,
-                    position: 'top-end',
-                    icon: 'success',
-                    title: '{{ session('success') }}',
-                    showConfirmButton: false,
-                    timer: 3500,
-                    timerProgressBar: true
-                });
-            });
-        </script>
-    @endif
-    @if(session('error'))
-        <script>
-            document.addEventListener('DOMContentLoaded', function() {
-                Swal.fire({
-                    toast: true,
-                    position: 'top-end',
-                    icon: 'error',
-                    title: '{{ session('error') }}',
-                    showConfirmButton: false,
-                    timer: 4000,
-                    timerProgressBar: true
-                });
-            });
-        </script>
-    @endif
+    {{-- Global Flash Toast (Sonner-style Alpine + Tailwind) --}}
+    @include('partials.flash-toast', ['topOffset' => 'top-4'])
 
     @livewireScripts
     @stack('scripts')

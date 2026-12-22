@@ -28,7 +28,8 @@
                          },
                          stop() { clearInterval(this.timer); },
                          next() { this.active = (this.active + 1) % this.total; },
-                         prev() { this.active = (this.active - 1 + this.total) % this.total; }
+                         prev() { this.active = (this.active - 1 + this.total) % this.total; },
+                         destroy() { this.stop(); }
                      }"
                      x-init="start()"
                      @mouseenter="stop()"
@@ -51,7 +52,7 @@
                                 Cek stok helm asli berstandar SNI secara langsung, amankan ukuranmu sekarang.
                             </p>
                             <div class="pt-1 flex flex-wrap items-center gap-2">
-                                <a href="{{ route('katalog') }}"
+                                <a href="{{ route('katalog') }}" wire:navigate
                                    class="h-9 px-4 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-xs font-bold inline-flex items-center gap-1.5 transition-colors shadow-2xs">
                                     <span>Belanja Sekarang</span>
                                     <i class="fa-solid fa-arrow-right text-[10px]"></i>
@@ -83,7 +84,7 @@
                                 Stok ukuran M, L, hingga XL terpantau langsung. Bayar di toko saat pengambilan.
                             </p>
                             <div class="pt-1">
-                                <a href="{{ route('katalog', ['sort' => 'terbaru']) }}"
+                                <a href="{{ route('katalog', ['sort' => 'terbaru']) }}" wire:navigate
                                    class="h-9 px-4 rounded-xl bg-white text-blue-700 hover:bg-blue-50 text-xs font-bold inline-flex items-center gap-1.5 transition-colors">
                                     <span>Lihat Baru Masuk</span>
                                     <i class="fa-solid fa-arrow-right text-[10px]"></i>
@@ -114,7 +115,7 @@
                                 Pesan online agar stok tidak kehabisan, lalu fitting langsung di {{ $tokoNama }}.
                             </p>
                             <div class="pt-1">
-                                <a href="{{ route('katalog', ['sort' => 'terlaris']) }}"
+                                <a href="{{ route('katalog', ['sort' => 'terlaris']) }}" wire:navigate
                                    class="h-9 px-4 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-xs font-bold inline-flex items-center gap-1.5 transition-colors">
                                     <span>Cek Produk Terlaris</span>
                                     <i class="fa-solid fa-arrow-right text-[10px]"></i>
@@ -204,7 +205,7 @@
             <section class="space-y-2.5">
                 <div class="flex items-center justify-between gap-2">
                     <h2 class="text-xs sm:text-sm font-bold text-slate-900">Kategori Helm</h2>
-                    <a href="{{ route('katalog') }}" class="text-xs font-semibold text-blue-600 hover:text-blue-700 inline-flex items-center gap-1">
+                    <a href="{{ route('katalog') }}" wire:navigate class="text-xs font-semibold text-blue-600 hover:text-blue-700 inline-flex items-center gap-1">
                         <span>Lihat Semua</span>
                         <i class="fa-solid fa-chevron-right text-[10px]"></i>
                     </a>
@@ -212,7 +213,7 @@
 
                 <div class="bh-cat-list hide-scrollbar pb-0.5">
                     @foreach($kategoris as $kat)
-                        <a href="{{ route('katalog', ['kategori_filter' => $kat->id_kategori]) }}"
+                        <a href="{{ route('katalog', ['kategori_filter' => $kat->id_kategori]) }}" wire:navigate
                            class="flex items-center justify-between gap-2.5 p-2.5 sm:p-3 rounded-xl bg-white border border-slate-200/90 hover:border-blue-400 hover:bg-blue-50/50 shadow-2xs transition-all group min-w-0">
                             <div class="flex items-center gap-2.5 min-w-0">
                                 <div class="w-9 h-9 rounded-lg bg-slate-50 overflow-hidden flex items-center justify-center shrink-0">
@@ -238,7 +239,7 @@
             <section class="flex items-center gap-2 overflow-x-auto hide-scrollbar py-0.5">
                 <span class="text-[11px] font-bold uppercase tracking-wider text-slate-400 shrink-0 pr-1">Merek:</span>
                 @foreach($merks as $merk)
-                    <a href="{{ route('katalog', ['merk_filter' => $merk->id_merk]) }}"
+                    <a href="{{ route('katalog', ['merk_filter' => $merk->id_merk]) }}" wire:navigate
                        class="shrink-0 h-8 px-3.5 rounded-full bg-white border border-slate-200/90 hover:border-blue-500 hover:text-blue-600 text-xs font-semibold text-slate-700 inline-flex items-center gap-2 shadow-2xs transition-colors">
                         @if($merk->logo_url)
                             <img src="{{ $merk->logo_url }}" alt="{{ $merk->nama_merk }}" class="w-4 h-4 rounded-full object-contain">
@@ -268,7 +269,7 @@
                     @foreach($etalaseTabs as $tab)
                         <a x-show="activeTab === '{{ $tab['key'] }}'"
                            x-cloak
-                           href="{{ $tab['url'] }}"
+                           href="{{ $tab['url'] }}" wire:navigate
                            class="shrink-0 text-xs font-semibold text-blue-600 hover:text-blue-700 inline-flex items-center gap-1 pr-1">
                             <span class="hidden sm:inline">Lihat Semua</span>
                             <span class="sm:hidden">Semua</span>
