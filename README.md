@@ -25,7 +25,7 @@ Aplikasi web e-commerce untuk toko **Bayeng Putra Helm** (Jl. RE Martadinata No.
 ### 3. Panel Pemilik Toko (`role:owner`)
 - **Dashboard Analitik Bisnis:** Nilai modal stok, pesanan berjalan, omzet, estimasi laba kotor, margin, dan grafik penjualan interaktif.
 - **Produk, HPP & Barang Masuk:** Manajemen katalog helm, varian, harga modal (HPP), serta log barang masuk.
-- **Laporan Penjualan & Ekspor:** Filter laporan harian/bulanan/tahunan serta ekspor **PDF** dan **CSV** (UTF-8 BOM).
+- **Laporan Penjualan & Ekspor:** Filter laporan harian/bulanan/tahunan serta pratinjau laporan dan ekspor **PDF**.
 - **Manajemen Karyawan, Audit Log & Pengaturan Toko:** Pengelolaan akun staf, pemantauan `activity_logs` (termasuk IP address & user agent), dan pengaturan profil gerai.
 
 ---
@@ -35,7 +35,7 @@ Aplikasi web e-commerce untuk toko **Bayeng Putra Helm** (Jl. RE Martadinata No.
 - **Backend:** PHP 8.3+ (Server produksi: PHP 8.4), Laravel 13
 - **Frontend & Interaktivitas:** Blade Template Engine, Livewire 4, Alpine.js, Tailwind CSS v4, Chart.js, Font Awesome 6
 - **Database:** MySQL 8.0 / MariaDB
-- **Ekspor Dokumen:** `barryvdh/laravel-dompdf`
+- **Ekspor Dokumen:** `mpdf/mpdf` (PDF multi-seksi dengan pratinjau responsif & nomor halaman otomatis)
 - **Build Tool & Hosting:** Vite, LiteSpeed Web Server dengan HTTPS (Let's Encrypt)
 
 ---
@@ -126,7 +126,7 @@ Pengujian dilakukan menggunakan PHPUnit (`tests/Feature/SecurityTest.php`, `test
 - **Alat AI yang Digunakan:** Antigravity Agent
 - **Bagian Pekerjaan yang Dibantu:**
   - Perancangan arsitektur Multi-Guard (`pelanggan` & `web`) dan otorisasi RBAC (`CheckRole`).
-  - Refactoring UI storefront, panel kasir, dashboard bisnis, serta laporan PDF/CSV agar responsif dan rapi.
+  - Refactoring UI storefront, panel kasir, dashboard bisnis, serta laporan penjualan PDF agar responsif dan rapi.
   - Implementasi middleware `SecurityHeaders`, validasi upload `finfo`, `RateLimiter` login/chat, dan penulisan test otomatis (`SecurityTest.php`, `AdminProdukTest.php`).
 - **Contoh Prompt Utama:**
   - *"Buat implementasi sistem autentikasi Multi-Guard di Laravel untuk toko helm, pisahkan login pelanggan dan admin, serta pasang proteksi RBAC agar staf kasir tidak dapat mengakses HPP atau menghapus produk."*
@@ -141,6 +141,6 @@ Pengujian dilakukan menggunakan PHPUnit (`tests/Feature/SecurityTest.php`, `test
 
 | Peran | Username / Email | Password | Akses Utama |
 | :--- | :--- | :--- | :--- |
-| **Owner** | `owner` | `owner123` | Dashboard analitik, ekspor laporan PDF/CSV, produk & HPP, audit log, kelola karyawan. |
+| **Owner** | `owner` | `owner123` | Dashboard analitik, pratinjau & ekspor laporan PDF, produk & HPP, audit log, kelola karyawan. |
 | **Karyawan** | `karyawan` | `karyawan123` | Validasi kode pickup, kelola pesanan, panel chat pembeli, restok rak. |
 | **Pelanggan** | `budi@gmail.com` | `Password123` | Belanja katalog, checkout ambil di toko, e-tiket pickup, upload bukti & riwayat pesanan. |

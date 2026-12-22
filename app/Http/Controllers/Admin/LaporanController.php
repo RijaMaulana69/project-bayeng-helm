@@ -7,12 +7,15 @@ use App\Models\ActivityLog;
 use App\Models\DetailPesanan;
 use App\Models\Pesanan;
 use App\Models\Toko;
-use Barryvdh\DomPDF\Facade\Pdf;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\File;
+use Mpdf\HTMLParserMode;
+use Mpdf\Mpdf;
+use Mpdf\Output\Destination;
 
 class LaporanController extends Controller
 {
@@ -267,7 +270,16 @@ class LaporanController extends Controller
         ];
     }
 
-    private function resolveLogoBase64(?Toko $toko): ?string
+    private function resolveStoreMeta(?Toko $toko): array
+    {
+        return [
+            'nama'    => trim((string) ($toko?->nama_toko ?? '')) ?: 'Bayeng Putra Helm',
+            'alamat'  => trim((string) ($toko?->alamat ?? '')) ?: 'Jl. RE Martadinata No.49, Cijoho, Kuningan',
+            'telepon' => trim((string) ($toko?->telepon ?? '')) ?: '0896-6426-9624',
+        ];
+    }
+
+    private function resolveLogoFile(?Toko $toko): ?string
     {
         $candidates = [];
         if ($toko && !empty($toko->logo)) {
@@ -280,18 +292,228 @@ class LaporanController extends Controller
 
         foreach ($candidates as $path) {
             if ($path && is_file($path)) {
-                $ext = strtolower(pathinfo($path, PATHINFO_EXTENSION));
-                $mime = match ($ext) {
-                    'jpg', 'jpeg' => 'image/jpeg',
-                    'webp'        => 'image/webp',
-                    'gif'         => 'image/gif',
-                    default       => 'image/png',
-                };
-                return 'data:' . $mime . ';base64,' . base64_encode(file_get_contents($path));
+                return $path;
             }
         }
 
         return null;
+    }
+
+    private function resolveLogoBase64(?Toko $toko): ?string
+    {
+        $path = $this->resolveLogoFile($toko);
+        if (!$path) {
+            return null;
+        }
+
+        $ext = strtolower(pathinfo($path, PATHINFO_EXTENSION));
+        if ($ext === 'webp' && function_exists('imagecreatefromwebp')) {
+            $img = @imagecreatefromwebp($path);
+            if ($img !== false) {
+                ob_start();
+                imagepng($img);
+                $pngBytes = ob_get_clean();
+                imagedestroy($img);
+                if ($pngBytes !== false) {
+                    return 'data:image/png;base64,' . base64_encode($pngBytes);
+                }
+            }
+        }
+
+        $mime = match ($ext) {
+            'jpg', 'jpeg' => 'image/jpeg',
+            'webp'        => 'image/webp',
+            'gif'         => 'image/gif',
+            default       => 'image/png',
+        };
+
+        return 'data:' . $mime . ';base64,' . base64_encode(file_get_contents($path));
+    }
+
+    private function buildExportPayload(Request $request): array
+    {
+        [$jenisLaporan, $tahun, $bulan] = $this->parseFilterParams($request);
+
+        [$reportData, , , , , $periodOrders] = $this->buildReportData($jenisLaporan, $tahun, $bulan);
+        $periodOrders->loadMissing('pelanggan');
+
+        $toko = Toko::first();
+        $storeMeta = $this->resolveStoreMeta($toko);
+        $user = Auth::guard('web')->user();
+        $namaBulan = $this->getNamaBulan();
+
+        $periode = $this->formatPeriodeLabel($jenisLaporan, $tahun, $bulan);
+        $periodSlug = $this->formatExportSlug($jenisLaporan, $tahun, $bulan);
+
+        $modeLabel = match ($jenisLaporan) {
+            'harian'  => 'Laporan Harian',
+            'tahunan' => 'Laporan Tahunan',
+            default   => 'Laporan Bulanan',
+        };
+
+        $periodUnitLabel = match ($jenisLaporan) {
+            'harian'  => 'Tanggal',
+            'tahunan' => 'Tahun',
+            default   => 'Bulan',
+        };
+
+        $docCode = match ($jenisLaporan) {
+            'harian'  => sprintf('%04d%02d', $tahun, $bulan),
+            'bulanan' => (string) $tahun,
+            default   => 'ALL',
+        };
+
+        $totalSummary = $this->summarizeOrders($periodOrders);
+        $totalOmzet = (float) $totalSummary['total_omzet'];
+        $totalPesanan = (int) $totalSummary['total_pesanan'];
+        $comparison = $this->getPeriodComparison($jenisLaporan, $tahun, $bulan, $totalOmzet);
+        $pipelineStats = $this->getPeriodPipelineStats($jenisLaporan, $tahun, $bulan);
+        $topProducts = $this->getTopProducts($periodOrders, $totalOmzet, 10);
+
+        $paymentBuckets = [
+            'tunai'    => ['label' => 'Tunai', 'count' => 0, 'total' => 0.0],
+            'qris'     => ['label' => 'QRIS', 'count' => 0, 'total' => 0.0],
+            'transfer' => ['label' => 'Transfer', 'count' => 0, 'total' => 0.0],
+            'ewallet'  => ['label' => 'E-Wallet', 'count' => 0, 'total' => 0.0],
+        ];
+        $extraPayments = [];
+
+        foreach ($periodOrders as $order) {
+            $amount = (float) $order->grand_total;
+            $rawMethod = strtolower(trim((string) ($order->metode_bayar ?? '')));
+
+            if ($rawMethod === 'tunai' || $rawMethod === 'bayar_di_toko') {
+                $paymentBuckets['tunai']['count']++;
+                $paymentBuckets['tunai']['total'] += $amount;
+            } elseif ($rawMethod === 'qris') {
+                $paymentBuckets['qris']['count']++;
+                $paymentBuckets['qris']['total'] += $amount;
+            } elseif ($rawMethod === 'transfer') {
+                $paymentBuckets['transfer']['count']++;
+                $paymentBuckets['transfer']['total'] += $amount;
+            } elseif ($rawMethod === 'ewallet' || $rawMethod === 'e-wallet') {
+                $paymentBuckets['ewallet']['count']++;
+                $paymentBuckets['ewallet']['total'] += $amount;
+            } else {
+                $key = $rawMethod ?: 'lainnya';
+                if (!isset($extraPayments[$key])) {
+                    $extraPayments[$key] = [
+                        'label' => $rawMethod !== '' ? ucfirst($rawMethod) : 'Lainnya',
+                        'count' => 0,
+                        'total' => 0.0,
+                    ];
+                }
+                $extraPayments[$key]['count']++;
+                $extraPayments[$key]['total'] += $amount;
+            }
+        }
+
+        $paymentRows = collect(array_values($paymentBuckets))
+            ->concat(array_values($extraPayments))
+            ->map(function (array $row) use ($totalOmzet) {
+                $row['porsi'] = $totalOmzet > 0 ? round(($row['total'] / $totalOmzet) * 100, 1) : 0.0;
+
+                return $row;
+            })
+            ->values();
+
+        $rawPeriodRows = collect($reportData);
+        $periodRowsNote = null;
+
+        if ($jenisLaporan === 'harian') {
+            $activeDays = $rawPeriodRows->filter(fn (array $row) => (int) ($row['total_pesanan'] ?? 0) > 0)->values();
+            if ($activeDays->isNotEmpty()) {
+                $periodRowsNote = $activeDays->count() . ' hari dengan transaksi';
+                $rawPeriodRows = $activeDays;
+            }
+        } elseif ($jenisLaporan === 'bulanan') {
+            $activeMonths = $rawPeriodRows->filter(fn (array $row) => (int) ($row['total_pesanan'] ?? 0) > 0)->values();
+            if ($activeMonths->isNotEmpty()) {
+                $periodRowsNote = $activeMonths->count() . ' bulan dengan transaksi';
+                $rawPeriodRows = $activeMonths;
+            }
+        }
+
+        $periodRows = $rawPeriodRows->map(function (array $row) use ($totalOmzet) {
+            $omzet = (float) ($row['total_omzet'] ?? 0);
+
+            return [
+                'label'   => $row['label'] ?? '-',
+                'pesanan' => (int) ($row['total_pesanan'] ?? 0),
+                'unit'    => (int) ($row['total_unit'] ?? 0),
+                'modal'   => (float) ($row['total_modal'] ?? 0),
+                'omzet'   => $omzet,
+                'laba'    => (float) ($row['total_laba'] ?? 0),
+                'porsi'   => $totalOmzet > 0 ? round(($omzet / $totalOmzet) * 100, 1) : 0.0,
+            ];
+        })->values();
+
+        // Kelompokkan transaksi selesai per bulan secara kronologis
+        $monthlyGroups = $periodOrders
+            ->sortBy('created_at')
+            ->groupBy(fn ($order) => $order->created_at ? $order->created_at->format('Y-m') : 'lainnya')
+            ->map(function ($orders, $ymKey) use ($namaBulan) {
+                $label = 'Lainnya';
+                if ($ymKey !== 'lainnya' && str_contains($ymKey, '-')) {
+                    [$y, $m] = explode('-', $ymKey);
+                    $label = ($namaBulan[(int) $m] ?? $m) . ' ' . $y;
+                }
+
+                return [
+                    'label'   => $label,
+                    'orders'  => $orders->values(),
+                    'summary' => $this->summarizeOrders($orders),
+                ];
+            })
+            ->values();
+
+        $exportParams = ['jenis_laporan' => $jenisLaporan];
+        if ($jenisLaporan !== 'tahunan') {
+            $exportParams['tahun'] = $tahun;
+        }
+        if ($jenisLaporan === 'harian') {
+            $exportParams['bulan'] = $bulan;
+        }
+
+        $printerName = $user->nama_lengkap ?? $user->username ?? $storeMeta['nama'];
+        $tanggalCetak = now()->translatedFormat('d M Y');
+
+        return [
+            'jenis_laporan'     => $jenisLaporan,
+            'tahun'             => $tahun,
+            'bulan'             => $bulan,
+            'periode'           => $periode,
+            'period_slug'       => $periodSlug,
+            'mode_label'        => $modeLabel,
+            'period_unit_label' => $periodUnitLabel,
+            'doc_number'        => 'LP-' . $docCode,
+            'export_params'     => $exportParams,
+            'store'             => $storeMeta,
+            'pengaturan'        => $toko,
+            'summary'           => $totalSummary,
+            'comparison'        => $comparison,
+            'pipeline_stats'    => $pipelineStats,
+            'payment_rows'      => $paymentRows,
+            'period_rows'       => $periodRows,
+            'period_rows_note'  => $periodRowsNote,
+            'top_products'      => $topProducts,
+            'monthly_groups'    => $monthlyGroups,
+            'total_pesanan'     => $totalPesanan,
+            'total_unit'        => (int) $totalSummary['total_unit'],
+            'total_omzet'       => $totalOmzet,
+            'total_modal'       => (float) $totalSummary['total_modal'],
+            'total_laba'        => (float) $totalSummary['total_laba'],
+            'total_tunai'       => (float) $totalSummary['tunai_total'],
+            'total_qris'        => (float) $totalSummary['qris_total'],
+            'total_transfer'    => (float) $totalSummary['transfer_total'],
+            'total_lainnya'     => (float) $totalSummary['lainnya_total'],
+            'total_non_tunai'   => (float) $totalSummary['non_tunai_total'],
+            'logo_base64'       => $this->resolveLogoBase64($toko),
+            'logo_path'         => $this->resolveLogoFile($toko),
+            'user'              => $user,
+            'printer_name'      => $printerName,
+            'tanggal_cetak'     => $tanggalCetak,
+        ];
     }
 
     private function buildReportData(string $jenisLaporan, int|string $tahun, ?int $bulan = null): array
@@ -468,192 +690,106 @@ class LaporanController extends Controller
         ]);
     }
 
-    public function exportPdf(Request $request)
+    public function previewPdf(Request $request)
     {
-        [$jenisLaporan, $tahun, $bulan] = $this->parseFilterParams($request);
+        $payload = $this->buildExportPayload($request);
 
-        [, , , , , $periodOrders] = $this->buildReportData($jenisLaporan, $tahun, $bulan);
-        $periodOrders->loadMissing('pelanggan');
-        $toko = Toko::first();
-
-        $namaBulan = $this->getNamaBulan();
-        $periode = $this->formatPeriodeLabel($jenisLaporan, $tahun, $bulan);
-
-        // Kelompokkan transaksi selesai per bulan secara kronologis
-        $monthlyGroups = $periodOrders
-            ->sortBy('created_at')
-            ->groupBy(fn ($order) => $order->created_at ? $order->created_at->format('Y-m') : 'lainnya')
-            ->map(function ($orders, $ymKey) use ($namaBulan) {
-                $label = 'Lainnya';
-                if ($ymKey !== 'lainnya' && str_contains($ymKey, '-')) {
-                    [$y, $m] = explode('-', $ymKey);
-                    $label = ($namaBulan[(int) $m] ?? $m) . ' ' . $y;
-                }
-
-                return [
-                    'label'   => $label,
-                    'orders'  => $orders->values(),
-                    'summary' => $this->summarizeOrders($orders),
-                ];
-            })
-            ->values();
-
-        $totalSummary = $this->summarizeOrders($periodOrders);
-        $logoBase64 = $this->resolveLogoBase64($toko);
-        $user = Auth::guard('web')->user();
-
-        $pdf = Pdf::loadView('admin.laporan.pdf', [
-            'jenis_laporan'  => $jenisLaporan,
-            'tahun'          => $tahun,
-            'bulan'          => $bulan,
-            'periode'        => $periode,
-            'monthly_groups' => $monthlyGroups,
-            'pengaturan'     => $toko,
-            'summary'        => $totalSummary,
-            'total_pesanan'  => (int) $totalSummary['total_pesanan'],
-            'total_unit'     => (int) $totalSummary['total_unit'],
-            'total_omzet'    => (float) $totalSummary['total_omzet'],
-            'total_modal'    => (float) $totalSummary['total_modal'],
-            'total_laba'     => (float) $totalSummary['total_laba'],
-            'total_tunai'    => (float) $totalSummary['tunai_total'],
-            'total_qris'     => (float) $totalSummary['qris_total'],
-            'total_transfer' => (float) $totalSummary['transfer_total'],
-            'total_lainnya'  => (float) $totalSummary['lainnya_total'],
-            'total_non_tunai'=> (float) $totalSummary['non_tunai_total'],
-            'logo_base64'    => $logoBase64,
-            'user'           => $user,
-            'tanggal_cetak'  => now()->translatedFormat('d M Y, H:i') . ' WIB',
-        ]);
-
-        $pdf->setPaper('a4', 'portrait');
-
-        if ($user) {
-            ActivityLog::log('export_pdf', "Buka pratinjau PDF laporan penjualan ({$periode})", 'user', $user->id_user, $user->username);
-        }
-
-        $periodSlug = $this->formatExportSlug($jenisLaporan, $tahun, $bulan);
-        $filename = "laporan-penjualan-{$jenisLaporan}-{$periodSlug}.pdf";
-
-        return $request->boolean('download')
-            ? $pdf->download($filename)
-            : $pdf->stream($filename);
+        return view('admin.laporan.preview-pdf', $payload);
     }
 
-    public function exportCsv(Request $request)
+    public function exportPdf(Request $request)
     {
-        [$jenisLaporan, $tahun, $bulan] = $this->parseFilterParams($request);
+        $payload = $this->buildExportPayload($request);
 
-        [$reportData, , , , , $periodOrders] = $this->buildReportData($jenisLaporan, $tahun, $bulan);
-        $totalSummary = $this->summarizeOrders($periodOrders);
-        $toko = Toko::first();
-        $user = Auth::guard('web')->user();
+        $tempDir = storage_path('app/mpdf');
+        File::ensureDirectoryExists($tempDir);
 
-        $periodeLabel = $this->formatPeriodeLabel($jenisLaporan, $tahun, $bulan);
-        $kolomPeriode = match ($jenisLaporan) {
-            'harian'  => 'Tanggal',
-            'tahunan' => 'Tahun',
-            default   => 'Bulan',
-        };
+        $mpdf = new Mpdf([
+            'mode'              => 'utf-8',
+            'format'            => 'A4',
+            'orientation'       => 'P',
+            'tempDir'           => $tempDir,
+            'default_font'      => 'dejavusans',
+            'default_font_size' => 8.5,
+            'margin_left'       => 13,
+            'margin_right'      => 13,
+            'margin_top'        => 12,
+            'margin_bottom'     => 16,
+            'margin_footer'     => 6,
+        ]);
 
-        if ($user) {
-            ActivityLog::log('export_csv', "Unduh CSV laporan penjualan {$jenisLaporan} ({$periodeLabel})", 'user', $user->id_user, $user->username);
+        $mpdf->shrink_tables_to_fit = 1.1;
+        $mpdf->SetTitle('Laporan Penjualan - ' . $payload['store']['nama']);
+        $mpdf->SetAuthor($payload['printer_name']);
+
+        $hasLogoVar = false;
+        if (!empty($payload['logo_path']) && is_file($payload['logo_path'])) {
+            $mpdf->imageVars['storeLogo'] = file_get_contents($payload['logo_path']);
+            $hasLogoVar = true;
         }
+        $payload['has_logo_var'] = $hasLogoVar;
 
-        $periodSlug = $this->formatExportSlug($jenisLaporan, $tahun, $bulan);
-        $filename = "laporan-penjualan-{$jenisLaporan}-{$periodSlug}.csv";
+        $css = view('admin.laporan._pdf-css', ['isMpdf' => true])->render();
+        $mpdf->WriteHTML($css, HTMLParserMode::HEADER_CSS);
 
-        $headers = [
-            'Content-Type' => 'text/csv; charset=UTF-8',
-            'Content-Disposition' => 'attachment; filename="' . $filename . '"',
-        ];
+        $footerHtml = view('admin.laporan.pdf-chunks.footer', $payload)->render();
+        $mpdf->SetHTMLFooter($footerHtml);
 
-        $totalOmzet = (float) $totalSummary['total_omzet'];
+        $overviewHtml = view('admin.laporan.pdf-chunks.overview', array_merge($payload, ['isMpdf' => true]))->render();
+        $mpdf->WriteHTML($overviewHtml, HTMLParserMode::HTML_BODY);
 
-        $callback = function () use ($reportData, $kolomPeriode, $toko, $user, $periodeLabel, $totalSummary, $totalOmzet) {
-            $file = fopen('php://output', 'w');
+        $monthlyGroups = collect($payload['monthly_groups']);
+        $mpdf->WriteHTML('<div class="sec-title">Rincian Transaksi</div>', HTMLParserMode::HTML_BODY);
 
-            // UTF-8 BOM untuk kompatibilitas Microsoft Excel
-            fprintf($file, chr(0xEF) . chr(0xBB) . chr(0xBF));
+        if ($monthlyGroups->isEmpty()) {
+            $emptyHtml = '<div class="empty-box">Belum ada transaksi selesai pada ' . e($payload['periode']) . '.</div>';
+            $mpdf->WriteHTML($emptyHtml, HTMLParserMode::HTML_BODY);
+        } else {
+            foreach ($monthlyGroups as $group) {
+                $subLabel = $monthlyGroups->count() === 1 ? 'Total ' . $group['label'] : 'Subtotal ' . $group['label'];
+                $chunks = $group['orders']->chunk(25);
+                $chunkTotal = $chunks->count();
 
-            // Metadata Toko & Laporan
-            fputcsv($file, [strtoupper($toko->nama_toko ?? 'Bayeng Putra Helm')], ',', '"', '\\');
-            fputcsv($file, ['Alamat: ' . ($toko->alamat ?? 'Jl. RE Martadinata No.49, Cijoho, Kuningan, Jawa Barat')], ',', '"', '\\');
-            fputcsv($file, ['Telepon: ' . ($toko->telepon ?? '089664269624')], ',', '"', '\\');
-            fwrite($file, "\r\n");
-            fputcsv($file, ['LAPORAN PENJUALAN', strtoupper($periodeLabel)], ',', '"', '\\');
-            fputcsv($file, ['Catatan', 'Berdasarkan pesanan selesai; harga modal sesuai data produk saat ekspor'], ',', '"', '\\');
-            fputcsv($file, ['Tanggal Ekspor', now()->format('d/m/Y H:i:s') . ' WIB'], ',', '"', '\\');
-            fputcsv($file, ['Dicetak Oleh', ($user->nama_lengkap ?? $user->username ?? 'Administrator')], ',', '"', '\\');
-            fwrite($file, "\r\n");
+                foreach ($chunks as $chunkIdx => $orderChunk) {
+                    $chunkHtml = view('admin.laporan.pdf-chunks.orders-batch', [
+                        'groupLabel'      => $group['label'],
+                        'groupSummary'    => $group['summary'],
+                        'orders'          => $orderChunk,
+                        'showGroupHeader' => ($chunkIdx === 0),
+                        'showTableHead'   => ($chunkIdx === 0),
+                        'showSubtotal'    => ($chunkIdx === $chunkTotal - 1),
+                        'isLastChunk'     => ($chunkIdx === $chunkTotal - 1),
+                        'subLabel'        => $subLabel,
+                        'zebraOffset'     => $chunkIdx * 25,
+                        'isMpdf'          => true,
+                    ])->render();
 
-            // Header Kolom
-            fputcsv($file, [
-                'No',
-                $kolomPeriode,
-                'Pesanan Selesai',
-                'Helm Terjual (pcs)',
-                'Penjualan (Rp)',
-                'Total Modal (Rp)',
-                'Laba Kotor (Rp)',
-                'Margin (%)',
-                'Tunai (Rp)',
-                'QRIS (Rp)',
-                'Transfer (Rp)',
-                'Non-Tunai Total (Rp)',
-                'Kontribusi (%)',
-            ], ',', '"', '\\');
-
-            // Baris Data
-            $no = 1;
-            foreach ($reportData as $row) {
-                $omzet = (float) $row['total_omzet'];
-                $modal = (float) ($row['total_modal'] ?? 0);
-                $laba = (float) ($row['total_laba'] ?? 0);
-                $margin = (float) ($row['margin_persen'] ?? 0);
-                $tunai = (float) ($row['tunai_total'] ?? 0);
-                $qris = (float) ($row['qris_total'] ?? 0);
-                $transfer = (float) ($row['transfer_total'] ?? 0);
-                $nonTunai = (float) ($row['non_tunai_total'] ?? 0);
-                $kontribusi = $totalOmzet > 0 ? number_format(($omzet / $totalOmzet) * 100, 1, ',', '') . '%' : '0,0%';
-
-                fputcsv($file, [
-                    $no++,
-                    $row['label'],
-                    $row['total_pesanan'],
-                    $row['total_unit'] ?? 0,
-                    number_format($omzet, 0, ',', '.'),
-                    number_format($modal, 0, ',', '.'),
-                    number_format($laba, 0, ',', '.'),
-                    number_format($margin, 1, ',', '') . '%',
-                    number_format($tunai, 0, ',', '.'),
-                    number_format($qris, 0, ',', '.'),
-                    number_format($transfer, 0, ',', '.'),
-                    number_format($nonTunai, 0, ',', '.'),
-                    $kontribusi,
-                ], ',', '"', '\\');
+                    $mpdf->WriteHTML($chunkHtml, HTMLParserMode::HTML_BODY);
+                }
             }
 
-            // Total Keseluruhan
-            fwrite($file, "\r\n");
-            fputcsv($file, [
-                'TOTAL',
-                'KESELURUHAN',
-                $totalSummary['total_pesanan'],
-                $totalSummary['total_unit'],
-                number_format($totalOmzet, 0, ',', '.'),
-                number_format($totalSummary['total_modal'], 0, ',', '.'),
-                number_format($totalSummary['total_laba'], 0, ',', '.'),
-                number_format($totalSummary['margin_persen'], 1, ',', '') . '%',
-                number_format($totalSummary['tunai_total'], 0, ',', '.'),
-                number_format($totalSummary['qris_total'], 0, ',', '.'),
-                number_format($totalSummary['transfer_total'], 0, ',', '.'),
-                number_format($totalSummary['non_tunai_total'], 0, ',', '.'),
-                $totalOmzet > 0 ? '100,0%' : '0,0%',
-            ], ',', '"', '\\');
+            $grandHtml = view('admin.laporan.pdf-chunks.grand-total', array_merge($payload, ['isMpdf' => true]))->render();
+            $mpdf->WriteHTML($grandHtml, HTMLParserMode::HTML_BODY);
+        }
 
-            fclose($file);
-        };
+        $pdfContent = $mpdf->Output('', Destination::STRING_RETURN);
 
-        return response()->stream($callback, 200, $headers);
+        $user = $payload['user'];
+        $periode = $payload['periode'];
+        $isDownload = $request->boolean('download');
+
+        if ($user) {
+            $actionLabel = $isDownload ? 'Unduh' : 'Buka';
+            ActivityLog::log('export_pdf', "{$actionLabel} PDF laporan penjualan ({$periode})", 'user', $user->id_user, $user->username);
+        }
+
+        $filename = "laporan-penjualan-{$payload['jenis_laporan']}-{$payload['period_slug']}.pdf";
+        $disposition = $isDownload ? 'attachment' : 'inline';
+
+        return response($pdfContent, 200, [
+            'Content-Type'        => 'application/pdf',
+            'Content-Disposition' => $disposition . '; filename="' . $filename . '"',
+            'Cache-Control'       => 'private, max-age=0, must-revalidate',
+        ]);
     }
 }

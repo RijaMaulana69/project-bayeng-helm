@@ -126,7 +126,7 @@
     <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 flex-wrap">
         <div class="inline-flex p-1 bg-slate-200/60 rounded-xl w-full sm:w-auto">
             @foreach ($modes as $key => $label)
-                <a href="{{ $buildModeUrl($key) }}"
+                <a href="{{ $buildModeUrl($key) }}" wire:navigate
                    class="flex-1 sm:flex-none px-3.5 py-1.5 rounded-lg text-xs whitespace-nowrap transition-all text-center {{ $jenis_laporan === $key ? 'bg-white text-slate-900 font-bold shadow-2xs' : 'text-slate-600 hover:text-slate-900 font-medium' }}">
                     {{ $label }}
                 </a>
@@ -164,7 +164,7 @@
                             @php
                                 $isYearSelected = ((int) $tahun === (int) $year);
                             @endphp
-                            <a href="{{ route('admin.laporan.penjualan', ['jenis_laporan' => 'bulanan', 'tahun' => $year]) }}"
+                            <a href="{{ route('admin.laporan.penjualan', ['jenis_laporan' => 'bulanan', 'tahun' => $year]) }}" wire:navigate
                                @click="open = false"
                                class="flex items-center justify-between px-2.5 py-2 rounded-lg text-xs tabular-nums transition-colors {{ $isYearSelected ? 'bg-slate-100 text-slate-900 font-semibold' : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900 font-medium' }}">
                                 <span>Tahun {{ $year }}</span>
@@ -223,7 +223,7 @@
 
                         <div class="grid grid-cols-3 gap-1">
                             @foreach ($shortMonths as $mNum => $mLabel)
-                                <a :href="`${baseUrl}?jenis_laporan=harian&tahun=${pickerYear}&bulan={{ $mNum }}`"
+                                <a :href="`${baseUrl}?jenis_laporan=harian&tahun=${pickerYear}&bulan={{ $mNum }}`" wire:navigate
                                    @click="open = false"
                                    :class="pickerYear === {{ (int) $tahun }} && {{ (int) $mNum }} === {{ (int) $bulan }} ? 'bg-slate-900 text-white font-semibold' : 'text-slate-700 hover:bg-slate-100 font-medium'"
                                    class="py-1.5 px-2 rounded-lg text-center text-xs transition-colors">
@@ -235,22 +235,12 @@
                 </div>
             @endif
 
-            <div class="{{ $jenis_laporan === 'tahunan' ? 'grid grid-cols-2 w-full sm:w-auto sm:inline-flex' : 'inline-flex shrink-0' }} items-center rounded-xl border border-slate-200/90 bg-white shadow-2xs divide-x divide-slate-200/80 overflow-hidden h-9">
-                <a href="{{ route('admin.laporan.export-pdf', $exportParams) }}"
-                   target="_blank"
-                   title="Pratinjau PDF"
-                   class="h-full px-3 inline-flex items-center justify-center gap-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 hover:text-slate-900 transition-colors group">
-                    <i class="fa-regular fa-file-pdf text-[13px] text-slate-400 group-hover:text-rose-600 transition-colors"></i>
-                    <span>PDF</span>
-                </a>
-
-                <a href="{{ route('admin.laporan.export-csv', $exportParams) }}"
-                   title="Unduh CSV"
-                   class="h-full px-3 inline-flex items-center justify-center gap-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 hover:text-slate-900 transition-colors group">
-                    <i class="fa-regular fa-file-lines text-[13px] text-slate-400 group-hover:text-emerald-600 transition-colors"></i>
-                    <span>CSV</span>
-                </a>
-            </div>
+            <a href="{{ route('admin.laporan.preview-pdf', $exportParams) }}"
+               title="Pratinjau & Unduh PDF"
+               class="{{ $jenis_laporan === 'tahunan' ? 'w-full sm:w-auto' : 'shrink-0' }} h-9 px-3.5 rounded-xl bg-slate-900 hover:bg-slate-800 active:scale-[0.99] text-white text-xs font-semibold inline-flex items-center justify-center gap-1.5 shadow-2xs transition-all">
+                <i class="fa-regular fa-file-pdf text-[13px]"></i>
+                <span>Cetak PDF</span>
+            </a>
         </div>
     </div>
 

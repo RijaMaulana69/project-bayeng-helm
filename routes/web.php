@@ -127,8 +127,8 @@ Route::prefix('admin')->name('admin.')->group(function () {
 
             // Laporan
             Route::get('laporan-penjualan', [\App\Http\Controllers\Admin\LaporanController::class, 'penjualan'])->name('laporan.penjualan');
+            Route::get('laporan-penjualan/preview-pdf', [\App\Http\Controllers\Admin\LaporanController::class, 'previewPdf'])->name('laporan.preview-pdf');
             Route::get('laporan-penjualan/export-pdf', [\App\Http\Controllers\Admin\LaporanController::class, 'exportPdf'])->name('laporan.export-pdf');
-            Route::get('laporan-penjualan/export-csv', [\App\Http\Controllers\Admin\LaporanController::class, 'exportCsv'])->name('laporan.export-csv');
 
             // Activity Log
             Route::get('activity-log', [\App\Http\Controllers\Admin\ActivityLogController::class, 'index'])->name('activity-log.index');
